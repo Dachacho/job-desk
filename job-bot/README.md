@@ -20,7 +20,7 @@ No cloud account. No noise.
 
 - **Pulls** from **16 sources**: RemoteOK, Remotive, Jobicy, Himalayas, HN Who is Hiring, LaraJobs, Djinni, Arbeitnow, Working Nomads, EU Remote Jobs, NoDesk, PyJobs, **plus a Georgian feed** from MyCV.ge, Jobs.ge, HR.ge, and MyJobs.ge.
 - **Fetches deeper**: Himalayas offset pagination, Jobicy industry/geo/tag queries, Arbeitnow pages, HR.ge’s public search API, the full Jobs.ge first page, and multi-query MyCV — roughly **900 raw listings per fetch** instead of a few hundred.
-- **Shows everything** it can parse: the **Shortlist** is deliberately tight (max 5); **All fetched** shows the full pool, with warnings for “3 years asked,” “7+ years,” “UK only,” “stack mismatch,” and non-English descriptions so you can filter by hand.
+- **Shows every engineering listing it can parse**: the **Shortlist** is deliberately tight (max 5); **All fetched** shows the full engineering pool, with warnings for “3 years asked,” “7+ years,” “UK only,” “stack mismatch,” and non-English descriptions so you can filter by hand. Sales, support, design, and other non-engineering listings are dropped.
 - **Shortlist rules:** English or Georgian-local, ≤2 years required, no senior/lead, no stack mismatch, no location restriction, real skill overlap, and score ≥68 global / ≥36 Georgia. Everything else stays in All fetched.
 - **Filters** to engineering roles that fit a **2-year profile**: remote/hybrid Tbilisi, **max 3 years required** (3 allowed but flagged), no US/India/UK-only, no senior/lead, salary floor. **Internships are kept in their own filter**, not shortlisted.
 - **Shows the source truth**: a **Sources** page lists every adapter, last count, latency, and failures, plus what can still be missed and direct board links.
@@ -122,7 +122,7 @@ src/resume.mjs    opencode run → tailored .tex → Tectonic → one-page PDF
 npm test
 ```
 
-41 tests: scoring hard filters (including 4+ years, GEL salaries, Georgian titles, shortlist), word-boundary skill matching, Java vs JavaScript, company-age vs required years, preferred vs required years, Data Analyst ranking, European/LATAM location restrictions, Go stack mismatch, Georgian administrator filter, source parsers for jobs.ge / hr.ge / MyCV / MyJobs / HN, salary parsing, iGaming bonus, manual bypass, rank order, plus an API integration test that boots the server on a temp DB and exercises bootstrap, manual add, file, follow-up, **resume tailor + PDF**, region filter, export, settings, and reset.
+43 tests: scoring hard filters (including 4+ years, GEL salaries, Georgian titles, shortlist), word-boundary skill matching, Java vs JavaScript, company-age vs required years, preferred vs required years, Data Analyst ranking, European/LATAM location restrictions, Go stack mismatch, Georgian administrator filter, source parsers for jobs.ge / hr.ge / MyCV / MyJobs / HN, salary parsing, iGaming bonus, manual bypass, rank order, plus an API integration test that boots the server on a temp DB and exercises bootstrap, manual add, file, follow-up, **resume tailor + PDF**, region filter, export, settings, and reset.
 
 ## Guardrails
 

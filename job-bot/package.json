@@ -1,0 +1,14 @@
+{
+  "name": "job-bot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Find remote engineering jobs, score them against your profile, draft proposals, and build a daily application queue.",
+  "scripts": {
+    "fetch": "node bot.mjs fetch",
+    "draft": "node bot.mjs draft",
+    "draft:ai": "node bot.mjs draft --ai",
+    "today": "node bot.mjs today --open",
+    "stats": "node bot.mjs stats"
+  }
+}

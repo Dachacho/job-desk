@@ -1,6 +1,6 @@
 # million-dollar-ida
 
-A private workspace for the job hunt. The product is **Job Desk**: a local app that pulls remote engineering jobs, scores them against your profile, drafts proposals with your OpenCode Go subscription, and gives you one queue to work through.
+A private workspace for the job hunt. The product is **Job Desk**: a local app that pulls remote engineering jobs and a separate Georgian feed, scores them against your profile, drafts proposals with your OpenCode Go subscription, tailors your LaTeX resume per job, and gives you one queue to work through.
 
 ## Layout
 
@@ -19,9 +19,9 @@ npm run dev
 Then open <http://127.0.0.1:4317>.
 
 ```bash
-npm run fetch      # pull + score from 12 sources
+npm run fetch      # pull + score from 16 sources (incl. Georgian boards)
 npm run draft:ai   # draft with OpenCode Go
-npm test           # 18 tests
+npm test           # 28 tests
 ```
 
 Everything stays local. Job data lives in `job-bot/data/jobdesk.db` and is gitignored.

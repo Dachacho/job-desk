@@ -18,12 +18,14 @@ No cloud account. No noise.
 
 ## What it does
 
-- **Pulls** from **16 sources**: RemoteOK, Remotive, Jobicy, Himalayas, HN Who is Hiring, LaraJobs, Djinni, Arbeitnow, Working Nomads, EU Remote Jobs, NoDesk, Jobspresso, **plus a Georgian feed** from MyCV.ge, Jobs.ge, HR.ge, and MyJobs.ge.
+- **Pulls** from **16 sources**: RemoteOK, Remotive, Jobicy, Himalayas, HN Who is Hiring, LaraJobs, Djinni, Arbeitnow, Working Nomads, EU Remote Jobs, NoDesk, PyJobs, **plus a Georgian feed** from MyCV.ge, Jobs.ge, HR.ge, and MyJobs.ge.
+- **Fetches deeper**: Himalayas offset pagination, Jobicy industry/geo/tag queries, Arbeitnow pages, HR.ge’s public search API, the full Jobs.ge first page, and multi-query MyCV — roughly **900 raw listings per fetch** instead of a few hundred.
 - **Shows everything** it can parse: the **Shortlist** is deliberately tight (max 5); **All fetched** shows the full pool, with warnings for “3 years asked,” “7+ years,” “UK only,” “stack mismatch,” and non-English descriptions so you can filter by hand.
-- **Shortlist rules:** English or Georgian-local, ≤2 years required, no senior/lead, no stack mismatch, no location restriction, real skill overlap, and score ≥62 global / ≥36 Georgia. Everything else stays in All fetched.
+- **Shortlist rules:** English or Georgian-local, ≤2 years required, no senior/lead, no stack mismatch, no location restriction, real skill overlap, and score ≥68 global / ≥36 Georgia. Everything else stays in All fetched.
 - **Filters** to engineering roles that fit a **2-year profile**: remote/hybrid Tbilisi, **max 3 years required** (3 allowed but flagged), no US/India/UK-only, no senior/lead, salary floor. **Internships are kept in their own filter**, not shortlisted.
 - **Shows the source truth**: a **Sources** page lists every adapter, last count, latency, and failures, plus what can still be missed and direct board links.
-- **Scores 0–100** across fit, eligibility, money, and freshness — with a visible breakdown and “why this fits” reasons.
+- **Scores 0–100** across role fit (22), skills (28), experience (15), domain (5), eligibility (15), compensation (8), and freshness (7) — with a visible breakdown, “why this fits” reasons, and **why it was not shortlisted** in the case file.
+- **Matches skills on word boundaries**, not substrings (`AI` no longer matches “said”, `Java` no longer matches “JavaScript”), weights your real stack (Laravel, PHP, TypeScript, Node, Postgres, Redis, Docker, queues, AI/LLM) above generic keywords, and only counts years that sit in a requirement clause.
 - **Curates** the board: only roles you can actually go for, with one queue, quota, streak, and a focus review mode.
 - **Tailors your LaTeX resume** to each job with OpenCode Go, compiles it with Tectonic, and retries once if the PDF spills to two pages.
 - **Queues** the day: a shortlist (default 5), quota ruler, streak, reply rate, follow-ups due, and a focus mode that walks you through one job at a time.
@@ -120,7 +122,7 @@ src/resume.mjs    opencode run → tailored .tex → Tectonic → one-page PDF
 npm test
 ```
 
-30 tests: scoring hard filters (including 4+ years, GEL salaries, Georgian titles, shortlist), source parsers for jobs.ge / hr.ge / MyCV / MyJobs / HN, salary parsing, iGaming bonus, manual bypass, rank order, plus an API integration test that boots the server on a temp DB and exercises bootstrap, manual add, file, follow-up, **resume tailor + PDF**, region filter, export, settings, and reset.
+41 tests: scoring hard filters (including 4+ years, GEL salaries, Georgian titles, shortlist), word-boundary skill matching, Java vs JavaScript, company-age vs required years, preferred vs required years, Data Analyst ranking, European/LATAM location restrictions, Go stack mismatch, Georgian administrator filter, source parsers for jobs.ge / hr.ge / MyCV / MyJobs / HN, salary parsing, iGaming bonus, manual bypass, rank order, plus an API integration test that boots the server on a temp DB and exercises bootstrap, manual add, file, follow-up, **resume tailor + PDF**, region filter, export, settings, and reset.
 
 ## Guardrails
 

@@ -19,12 +19,13 @@ No cloud account. No noise.
 ## What it does
 
 - **Pulls** from **16 sources**: RemoteOK, Remotive, Jobicy, Himalayas, HN Who is Hiring, LaraJobs, Djinni, Arbeitnow, Working Nomads, EU Remote Jobs, NoDesk, Jobspresso, **plus a Georgian feed** from MyCV.ge, Jobs.ge, HR.ge, and MyJobs.ge.
-- **Shows everything** it can parse: the **Queue** is curated; **All fetched** shows the full pool, with warnings for “3 years asked,” “7+ years,” “UK only,” “stack mismatch,” and non-English descriptions so you can filter by hand.
+- **Shows everything** it can parse: the **Shortlist** is deliberately tight (max 5); **All fetched** shows the full pool, with warnings for “3 years asked,” “7+ years,” “UK only,” “stack mismatch,” and non-English descriptions so you can filter by hand.
+- **Shortlist rules:** English or Georgian-local, ≤2 years required, no senior/lead, no stack mismatch, no location restriction, real skill overlap, and score ≥62 global / ≥36 Georgia. Everything else stays in All fetched.
 - **Filters** to engineering roles that fit a **2-year profile**: remote/hybrid Tbilisi, **max 3 years required** (3 allowed but flagged), no US/India/UK-only, no senior/lead, no internships, salary floor.
 - **Scores 0–100** across fit, eligibility, money, and freshness — with a visible breakdown and “why this fits” reasons.
 - **Curates** the board: only roles you can actually go for, with one queue, quota, streak, and a focus review mode.
 - **Tailors your LaTeX resume** to each job with OpenCode Go, compiles it with Tectonic, and retries once if the PDF spills to two pages.
-- **Queues** the day: a quota ruler, streak, reply rate, follow-ups due, and a focus mode that walks you through one job at a time.
+- **Queues** the day: a shortlist (default 5), quota ruler, streak, reply rate, follow-ups due, and a focus mode that walks you through one job at a time.
 - **Has a Georgia desk**: local jobs from jobs.ge, hr.ge, MyJobs.ge and MyCV.ge, GEL salaries converted to your USD floor, plus a LinkedIn Georgia saved-search link (not scraped).
 - **Tracks** the pipeline: filed → interview → offer / closed / skipped, with follow-up dates.
 - **Adds** any job manually by pasting a description from Upwork or LinkedIn.
@@ -116,7 +117,7 @@ src/resume.mjs    opencode run → tailored .tex → Tectonic → one-page PDF
 npm test
 ```
 
-28 tests: scoring hard filters (including 4+ years, GEL salaries, Georgian titles), source parsers for jobs.ge / hr.ge / MyCV / MyJobs / HN, salary parsing, iGaming bonus, manual bypass, rank order, plus an API integration test that boots the server on a temp DB and exercises bootstrap, manual add, file, follow-up, **resume tailor + PDF**, region filter, export, settings, and reset.
+29 tests: scoring hard filters (including 4+ years, GEL salaries, Georgian titles, shortlist), source parsers for jobs.ge / hr.ge / MyCV / MyJobs / HN, salary parsing, iGaming bonus, manual bypass, rank order, plus an API integration test that boots the server on a temp DB and exercises bootstrap, manual add, file, follow-up, **resume tailor + PDF**, region filter, export, settings, and reset.
 
 ## Guardrails
 

@@ -20,7 +20,7 @@ Then open <http://127.0.0.1:4317>.
 
 ```bash
 npm run fetch      # pull + score from 16 sources (incl. Georgian boards)
-npm test           # 28 tests
+npm test           # 29 tests
 ```
 
 Everything stays local. Job data lives in `job-bot/data/jobdesk.db` and is gitignored.

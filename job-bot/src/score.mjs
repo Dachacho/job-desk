@@ -1,4 +1,4 @@
-import { clamp, daysAgo, lower, parseSalary } from './util.mjs';
+import { clamp, daysAgo, detectLanguage, lower, parseSalary } from './util.mjs';
 
 const ENG_TITLE = /\b(engineer|developer|programmer|software|swe|sde|backend|back-end|frontend|front-end|full.?stack|platform|devops|sre|api|integration)\b|დეველოპერ|ინჟინერ|პროგრამისტ|ვებ|პროგრამულ|სისტემურ|მონაცემთ|ტესტერ|ადმინისტრატორ/i;
 const NON_ENG = /\b(counsel|lawyer|attorney|assistant|office|sales|marketing|recruit|customer|support|designer|accountant|analyst|manager|director|head of|vp|vice president|writer|editor|coordinator|specialist|consultant|technician|scientist|researcher|architect|qa|quality assurance|test engineer|implementation|solutions|forward deployed|partner engineer|advocate|security|hardware|electrical|mechanical|civil|chemical|field engineer)\b|გაყიდვ|ბუღალტერ|მარკეტინგ|დიზაინერ|ოპერატორ|მიმტან|მზარეულ|ექიმ|მასწავლებ|იურისტ|მენეჯერ|დირექტორ|კონსულტანტ|სპეციალისტ|ანალიტიკოს|მკვლევარ|არქიტექტორ|ტექნიკოს|სტაჟიორ|ინტერნ/i;
@@ -31,8 +31,8 @@ const SKILLS = [
   ['llm', 'LLM'], ['c++', 'C++'], ['c#', 'C#'],
 ];
 
-const ROLE_STRONG = /backend|back-end|full.?stack|platform|api|integration|founding|product engineer|software engineer/i;
-const ROLE_MED = /frontend|front-end|devops|data engineer|ai engineer|ml engineer|site reliability|sre/i;
+const ROLE_STRONG = /backend|back-end|full.?stack|platform|api|integration|founding|product engineer|software engineer|developer|დეველოპერ|პროგრამისტ/i;
+const ROLE_MED = /frontend|front-end|devops|data engineer|ai engineer|ml engineer|site reliability|sre|ადმინისტრატორ|მონაცემთ|ტესტერ/i;
 
 export function salaryInfo(job, config = {}) {
   return parseSalary(job.salary, config.gelToUsd ?? 0.37);
@@ -44,6 +44,7 @@ export function evaluate(job, config = {}, { manual = false } = {}) {
   const loc = lower(job.location);
   const salary = parseSalary(job.salary, config.gelToUsd ?? 0.37);
   const isGeorgia = job.region === 'georgia' || /tbilisi|georgia/i.test(loc);
+  const language = job.language || detectLanguage(job.description);
 
   const isEng = ENG_TITLE.test(title) && !NON_ENG.test(title);
   const senior = SENIOR.test(title);
@@ -125,6 +126,20 @@ export function evaluate(job, config = {}, { manual = false } = {}) {
 
   const hardFail = !manual && (!isEng || senior || intern || yearsBad || locationBad || authBad || belowFloor);
   const softFail = !skillHits.length && !manual && job.region !== 'georgia';
+  const shortlist = !hardFail
+    && !softFail
+    && !senior
+    && !intern
+    && !yearsBad
+    && !locationBad
+    && !authBad
+    && !belowFloor
+    && !stackMismatch
+    && (language === 'en' || (isGeorgia && language === 'ka'))
+    && (reqYears == null || reqYears <= 2)
+    && skillHits.length >= (isGeorgia ? 0 : 2)
+    && (isGeorgia ? (ROLE_STRONG.test(title) || ROLE_MED.test(title)) : ROLE_STRONG.test(title))
+    && score >= (isGeorgia ? (config.shortlistScoreGeorgia ?? 36) : (config.shortlistScore ?? 62));
 
   return {
     score,
@@ -150,6 +165,7 @@ export function evaluate(job, config = {}, { manual = false } = {}) {
     },
     isEng,
     isGeorgia,
+    language,
     reqYears,
     partTime,
     contract,
@@ -164,6 +180,7 @@ export function evaluate(job, config = {}, { manual = false } = {}) {
     warnings,
     eligible: !hardFail && !softFail,
     curated: !hardFail && !softFail,
+    shortlist,
     manual,
   };
 }

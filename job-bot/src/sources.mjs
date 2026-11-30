@@ -390,6 +390,7 @@ export function parseHnComment(comment) {
   const company = (parts[0] || '')
     .replace(/\s+is hiring.*$/i, '')
     .replace(/\(https?:\/\/[^)]+\)/gi, '')
+    .replace(/\(\s*\)/g, '')
     .replace(/https?:\/\/\S+/gi, '')
     .trim()
     .slice(0, 90);

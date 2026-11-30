@@ -22,6 +22,7 @@ const base = {
 test('strong Laravel remote role is eligible and scores well', () => {
   const ev = evaluate(base, config);
   assert.equal(ev.eligible, true);
+  assert.equal(ev.shortlist, true);
   assert.ok(ev.score >= 60, `expected >=60, got ${ev.score}`);
   assert.ok(ev.reasons.some((r) => /Laravel|PHP/.test(r)));
 });
@@ -58,7 +59,14 @@ test('4+ years required is rejected for a 2-year profile', () => {
 test('3 years is allowed but flagged', () => {
   const ev = evaluate({ ...base, description: `${base.description} 3+ years of experience.` }, { minSalary: 1500, maxRequiredYears: 3 });
   assert.equal(ev.eligible, true);
+  assert.equal(ev.shortlist, false);
   assert.ok(ev.warnings.includes('3 years asked'));
+});
+
+test('non-English descriptions stay in the pool but not the shortlist', () => {
+  const ev = evaluate({ ...base, description: `${base.description} Ми шукаємо розробника.` }, config);
+  assert.equal(ev.shortlist, false);
+  assert.equal(ev.language, 'ua/ru');
 });
 
 test('GEL salaries are converted for the USD floor', () => {

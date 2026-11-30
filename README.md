@@ -1,6 +1,8 @@
-# million-dollar-ida
+# Job Desk
 
-A private workspace for the job hunt. The product is **Job Desk**: a local, curated job board that pulls remote engineering jobs and a separate Georgian feed, scores them against your profile, and tailors your LaTeX resume per job.
+A local-first, curated job board for remote engineering jobs and a dedicated Georgian feed. It pulls listings, scores them against your profile, tracks applications, and tailors a LaTeX resume per job.
+
+No cloud account. No auto-apply. Your data stays on your machine.
 
 ## Layout
 

@@ -1,6 +1,6 @@
 # Job Desk
 
-A private, curated job board. It pulls remote engineering jobs and a separate Georgian feed, scores them against your profile, and tailors your LaTeX resume to each job. No outreach, no auto-apply.
+A local-first, curated job board. It pulls remote engineering jobs and a separate Georgian feed, scores them against your profile, and tailors your LaTeX resume to each job. No outreach, no auto-apply.
 
 No cloud account. No noise.
 
@@ -169,7 +169,7 @@ npm test
 - **Never committed:** `.env`, `job-bot/config.json`, `job-bot/data/`, `resume/main.local.tex`, `resume/main.pdf`, and tailored resumes.
 - **No keys in the repo.** The default path uses the local OpenCode CLI. Optional OpenAI/Gemini fallbacks read `OPENAI_API_KEY` / `GEMINI_API_KEY` from `.env` only.
 - **Local by default.** The server binds to `127.0.0.1`, uses a local SQLite file, and has no telemetry.
-- **Private by default.** Personal notes under `job-hunt/` and `archive/` are gitignored and stay local. Keep the GitHub repository private unless you intentionally publish a cleaned copy.
+- **Personal notes stay local.** `job-hunt/`, `archive/`, `.env`, `job-bot/config.json`, and `resume/main.local.tex` are gitignored; do not force-add them.
 - **Scrub check:** `git grep -n -E '(sk-|ghp_|github_pat_|AKIA|AIza|xox[baprs]-|BEGIN .*PRIVATE KEY)'` should return nothing.
 
 If you change a setting, prefer `.env` or the Settings page. `config.json` is optional and local-only.

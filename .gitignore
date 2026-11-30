@@ -8,6 +8,8 @@ job-bot/config.json
 job-bot/config.local.json
 resume/main.local.tex
 resume/main.pdf
+job-hunt/
+archive/
 *.aux
 *.log
 *.out

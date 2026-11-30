@@ -5,9 +5,10 @@ A private workspace for the job hunt. The product is **Job Desk**: a local, cura
 ## Layout
 
 - `job-bot/` — Job Desk: server, SQLite store, web app, CLI, tests (see its README)
-- `job-hunt/` — playbook, platform profiles, templates, tracker
-- `resume/main.tex` — LaTeX source; `main.pdf` compiled
-- `archive/` — earlier strategy drafts, kept for reference
+- `resume/main.tex` — generic LaTeX template; your real resume stays local and ignored
+- `job-hunt/`, `archive/` — personal notes, kept local and gitignored
+
+Only the app, generic templates, and docs are published. Your real resume, config, database, and notes never leave this machine.
 
 ## Current snapshot
 

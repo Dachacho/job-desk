@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url';
 import { ROOT, ensureDataDir } from './src/config.mjs';
 import { fetchAll, SOURCE_META } from './src/sources.mjs';
 import { evaluate, rankJobs } from './src/score.mjs';
-import { draftJob } from './src/draft.mjs';
 import { tailorAndCompile } from './src/resume.mjs';
 import { hash, isoNow } from './src/util.mjs';
 import * as store from './src/store.mjs';
@@ -115,16 +114,6 @@ async function api(req, res, url) {
     return job ? sendJson(res, 200, { job, stats: store.stats() }) : sendError(res, 404, 'Job not found');
   }
 
-  const draftMatch = pathname.match(/^\/api\/jobs\/([^/]+)\/draft$/);
-  if (draftMatch && req.method === 'POST') {
-    const id = decodeURIComponent(draftMatch[1]);
-    const job = store.getJob(id);
-    if (!job) return sendError(res, 404, 'Job not found');
-    const result = await draftJob(job, settings);
-    const updated = store.updateJob(id, { proposal: result.text, drafted_by: result.by });
-    return sendJson(res, 200, { job: updated, by: result.by });
-  }
-
   const tailorMatch = pathname.match(/^\/api\/jobs\/([^/]+)\/tailor$/);
   if (tailorMatch && req.method === 'POST') {
     const id = decodeURIComponent(tailorMatch[1]);
@@ -204,11 +193,7 @@ async function api(req, res, url) {
     const ev = evaluate(job, settings, { manual: true });
     const scored = toStored({ ...job, ...ev });
     store.upsertJobs([scored]);
-    let saved = store.getJob(job.id);
-    if (body.draft) {
-      const result = await draftJob(saved, settings);
-      saved = store.updateJob(job.id, { proposal: result.text, drafted_by: result.by });
-    }
+    const saved = store.getJob(job.id);
     return sendJson(res, 200, { job: saved, stats: store.stats() });
   }
 

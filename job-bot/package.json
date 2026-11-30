@@ -3,14 +3,11 @@
   "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "A private ledger for the job hunt: find remote engineering jobs, score them, draft proposals with OpenCode Go, and work a daily queue.",
+  "description": "A private, curated job board: find remote and Georgian engineering jobs, score them, and tailor your resume per job.",
   "scripts": {
     "dev": "node server.mjs",
     "start": "node server.mjs",
     "fetch": "node bot.mjs fetch",
-    "draft": "node bot.mjs draft",
-    "draft:ai": "node bot.mjs draft",
-    "daily": "node bot.mjs fetch && node bot.mjs draft --limit=5",
     "stats": "node bot.mjs stats",
     "export": "node bot.mjs export",
     "test": "node --test test/*.test.mjs"

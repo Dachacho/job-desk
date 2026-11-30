@@ -35,8 +35,6 @@ CREATE TABLE IF NOT EXISTS jobs (
   is_contract INTEGER DEFAULT 0,
   hidden INTEGER DEFAULT 0,
   status TEXT DEFAULT 'new',
-  proposal TEXT DEFAULT '',
-  drafted_by TEXT DEFAULT '',
   notes TEXT DEFAULT '',
   tailored_tex TEXT,
   tailored_pdf TEXT,
@@ -70,8 +68,9 @@ const parse = (s, fallback) => {
 
 function rowToJob(row) {
   if (!row) return null;
+  const { proposal, drafted_by, ...rest } = row;
   return {
-    ...row,
+    ...rest,
     tags: parse(row.tags, []),
     breakdown: parse(row.breakdown, {}),
     reasons: parse(row.reasons, []),
@@ -129,8 +128,8 @@ export function upsertJobs(jobs) {
       id, source, region, title, company, url, location, salary, job_type, tags, description, date,
       score, fit, eligibility, money, speed, breakdown, reasons, warnings, skills,
       is_part, is_contract,
-      status, proposal, drafted_by, notes, created_at, updated_at, applied_at, follow_up_at, follow_up_count
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?, ?, NULL, NULL, 0)
+      status, notes, created_at, updated_at, applied_at, follow_up_at, follow_up_count
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, NULL, NULL, 0)
     ON CONFLICT(id) DO UPDATE SET
       source = excluded.source,
       region = excluded.region,
@@ -186,8 +185,6 @@ export function upsertJobs(jobs) {
       JSON.stringify(j.skills || []),
       j.is_part ? 1 : 0,
       j.is_contract ? 1 : 0,
-      j.proposal || '',
-      j.drafted_by || '',
       j.notes || '',
       now,
       now,
@@ -225,9 +222,7 @@ export function updateJob(id, patch) {
   const now = isoNow();
   const next = {
     status: patch.status ?? job.status,
-    proposal: patch.proposal ?? job.proposal,
     notes: patch.notes ?? job.notes,
-    drafted_by: patch.drafted_by ?? job.drafted_by,
     applied_at: patch.applied_at ?? job.applied_at,
     follow_up_at: patch.follow_up_at ?? job.follow_up_at,
     follow_up_count: patch.follow_up_count ?? job.follow_up_count,
@@ -249,9 +244,9 @@ export function updateJob(id, patch) {
   }
 
   db.prepare(`
-    UPDATE jobs SET status = ?, proposal = ?, notes = ?, drafted_by = ?, applied_at = ?, follow_up_at = ?, follow_up_count = ?, updated_at = ?
+    UPDATE jobs SET status = ?, notes = ?, applied_at = ?, follow_up_at = ?, follow_up_count = ?, updated_at = ?
     WHERE id = ?
-  `).run(next.status, next.proposal, next.notes, next.drafted_by, next.applied_at, next.follow_up_at, next.follow_up_count, now, id);
+  `).run(next.status, next.notes, next.applied_at, next.follow_up_at, next.follow_up_count, now, id);
 
   return getJob(id);
 }

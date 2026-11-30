@@ -56,7 +56,6 @@ test('manual job is scored, stored, and can be filed', async () => {
       company: 'Acme Test',
       description: 'Laravel PHP Postgres Redis Docker. 2+ years. Remote Europe. Part-time 20h/week. $3,500/month.',
       salary: '$3,500/month',
-      draft: false,
     }),
   });
   assert.equal(r.status, 200);
@@ -76,14 +75,6 @@ test('manual job is scored, stored, and can be filed', async () => {
   assert.ok(updated.job.applied_at);
   assert.ok(updated.job.follow_up_at);
   assert.ok(updated.stats.todayApplied >= 1);
-});
-
-test('draft endpoint falls back to the template when OpenCode is disabled', async () => {
-  const r = await fetch(`${BASE}/api/jobs/${encodeURIComponent(manualId)}/draft`, { method: 'POST' });
-  assert.equal(r.status, 200);
-  const { job } = await r.json();
-  assert.ok(job.proposal.length > 80);
-  assert.match(job.drafted_by, /template/);
 });
 
 test('follow-up advances the date and keeps the job filed', async () => {

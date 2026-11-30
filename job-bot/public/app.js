@@ -24,7 +24,6 @@ const S = {
   paletteItems: [],
   loading: true,
   saving: new Map(),
-  drafting: false,
 };
 
 const STATUS = {
@@ -141,7 +140,7 @@ function row(job) {
     <div class="stamp" title="Fit score">${job.score}</div>
     <div class="row-main">
       <div class="row-title">${job.region === 'georgia' ? '<span class="geo-tag">GE</span>' : ''}${esc(job.title)}</div>
-      <div class="row-company"><b>${esc(job.company || 'Undisclosed')}</b><span class="sep">/</span><span>${esc(job.source)}</span><span class="sep">/</span><span>${esc(job.location || 'Remote')}</span>${job.proposal ? '<span class="sep">/</span><span title="Draft ready">draft ready</span>' : ''}</div>
+      <div class="row-company"><b>${esc(job.company || 'Undisclosed')}</b><span class="sep">/</span><span>${esc(job.source)}</span><span class="sep">/</span><span>${esc(job.location || 'Remote')}</span></div>
       <div class="row-reasons">${reasons}</div>
     </div>
     <div class="row-side">
@@ -186,7 +185,7 @@ function viewToday() {
   ${isGeorgia ? georgiaStrip() : ''}
   ${toolbar(list.length)}
   <div class="ledger" id="ledger">${list.map(row).join('') || emptyLedger()}</div>
-  ${list.length ? `<div class="keyhints"><span><kbd>j</kbd><kbd>k</kbd> move</span><span><kbd>enter</kbd> open</span><span><kbd>f</kbd> focus</span><span><kbd>c</kbd> copy</span><span><kbd>a</kbd> file</span><span><kbd>⌘K</kbd> commands</span></div>` : ''}`;
+  ${list.length ? `<div class="keyhints"><span><kbd>j</kbd><kbd>k</kbd> move</span><span><kbd>enter</kbd> open posting</span><span><kbd>f</kbd> focus</span><span><kbd>a</kbd> file</span><span><kbd>s</kbd> skip</span><span><kbd>⌘K</kbd> commands</span></div>` : ''}`;
 }
 
 function georgiaStrip() {
@@ -216,7 +215,6 @@ function toolbar(count) {
       <option value="company" ${S.sort === 'company' ? 'selected' : ''}>Company</option>
     </select>
     <button class="btn ghost sm" data-action="fetch">Fetch</button>
-    <button class="btn sm" data-action="draft-missing" ${S.drafting ? 'disabled' : ''} title="Draft up to 5 proposals">${S.drafting ? 'Drafting…' : 'Draft 5'}</button>
     <span class="hint" style="margin-left:auto;font-family:var(--mono);font-size:10px">${count} shown</span>
   </div>`;
 }
@@ -278,10 +276,11 @@ function viewAdd() {
   return `
   <header class="masthead">
     <div class="date">${fmtDate()}</div>
-    <div class="title-row"><h1>Add a job</h1><span class="sub">Paste anything. It gets scored and drafted.</span></div>
+    <div class="title-row"><h1>Add a job</h1><span class="sub">Paste anything. It gets scored.</span></div>
   </header>
   <div class="panel">
-    <p class="lede">Found something on Upwork, LinkedIn, or a company page? Paste the description. The desk will score it against your profile and write a proposal.</p>    <form id="add-form" class="form-grid">
+    <p class="lede">Found something on Upwork, LinkedIn, or a company page? Paste the description. The desk will score it against your profile and add it to the board.</p>
+    <form id="add-form" class="form-grid">
       <div class="field"><label for="add-title">Role title</label><input id="add-title" name="title" placeholder="Backend Engineer"></div>
       <div class="field"><label for="add-company">Company</label><input id="add-company" name="company" placeholder="Acme"></div>
       <div class="field"><label for="add-url">Job URL</label><input id="add-url" name="url" placeholder="https://…"></div>
@@ -291,8 +290,8 @@ function viewAdd() {
       <div class="field"><label for="add-region">Feed</label><select id="add-region" name="region"><option value="global">Global / remote</option><option value="georgia">Georgia</option></select></div>
       <div class="field full"><label for="add-desc">Job description</label><textarea id="add-desc" name="description" placeholder="Paste the full job description here…"></textarea></div>
       <div class="field full" style="flex-direction:row;align-items:center;gap:10px">
-        <button class="btn primary" type="submit" id="add-submit">Score & draft</button>
-        <span class="hint">Drafting uses OpenCode Go and can take ~10 seconds.</span>
+        <button class="btn primary" type="submit" id="add-submit">Score job</button>
+        <span class="hint">Scoring is local and instant; no AI call.</span>
       </div>
     </form>
   </div>`;
@@ -352,7 +351,7 @@ function viewSettings() {
         <a class="btn ghost" href="/api/export?format=csv">Export CSV</a>
         <button class="btn danger" type="button" data-action="reset">Reset jobs</button>
       </div>
-      <div class="field full"><label for="s-profile">Profile used in proposals</label><textarea id="s-profile" name="profile">${esc(st.profile)}</textarea></div>
+      <div class="field full"><label for="s-profile">Profile used when tailoring the resume</label><textarea id="s-profile" name="profile">${esc(st.profile)}</textarea></div>
       <div class="field"><label for="s-rate">Rate</label><input id="s-rate" name="rate" value="${esc(st.rate)}"></div>
       <div class="field"><label for="s-hours">Hours</label><input id="s-hours" name="hours" value="${esc(st.hours)}"></div>
       <div class="field"><label for="s-exp">Your experience (years)</label><input id="s-exp" name="experienceYears" type="number" min="0" max="20" value="${st.experienceYears ?? 2}"></div>
@@ -417,12 +416,8 @@ function renderCase() {
     <div class="warn-list">${warnings}</div>
     <div class="section-label">The role</div>
     <div class="case-desc">${esc(job.description || 'No description.')}</div>
-    <div class="section-label">Proposal</div>
-    <textarea class="proposal" id="case-proposal" placeholder="No draft yet. Press Re-draft.">${esc(job.proposal || '')}</textarea>
-    <div class="draft-by">${job.drafted_by ? `Drafted by ${esc(job.drafted_by)}` : job.proposal ? 'Saved draft' : 'No draft yet'}</div>
     <div class="case-actions">
-      <button class="btn primary" data-case="copy-open">Copy & open</button>
-      <button class="btn" data-case="draft">${job.proposal ? 'Re-draft' : 'Draft'}</button>
+      <button class="btn primary" data-case="open">Open posting ↗</button>
       <button class="btn" data-case="applied">File</button>
       <button class="btn ghost" data-case="interview">Interview</button>
       <button class="btn ghost" data-case="skip">Skip</button>
@@ -440,13 +435,12 @@ function renderCase() {
         ? `<div class="resume-links"><a class="btn ghost sm" href="/api/jobs/${encodeURIComponent(job.id)}/resume.pdf" target="_blank" rel="noopener">Tailored PDF ↗</a><a class="btn ghost sm" href="/api/jobs/${encodeURIComponent(job.id)}/resume.tex" target="_blank" rel="noopener">.tex</a></div>`
         : '<span class="hint">No tailored version yet.</span>'}
       <button class="btn sm" data-case="tailor">${job.tailored_tex ? 'Re-tailor resume' : 'Tailor resume'}</button>
-      <span class="draft-by">${job.tailored_by ? `by ${esc(job.tailored_by)}` : ''}</span>
+      <span class="byline">${job.tailored_by ? `by ${esc(job.tailored_by)}` : ''}</span>
     </div>
     <div class="section-label">Notes</div>
     <textarea class="notes" id="case-notes" placeholder="Anything worth remembering…">${esc(job.notes || '')}</textarea>
   `;
 
-  $('#case-proposal')?.addEventListener('input', (e) => scheduleSave(job.id, { proposal: e.target.value }));
   $('#case-notes')?.addEventListener('input', (e) => scheduleSave(job.id, { notes: e.target.value }));
   $('#case-status')?.addEventListener('change', (e) => setStatus(job.id, e.target.value));
 }
@@ -510,20 +504,18 @@ function renderFocus() {
       <h1>${esc(job.title)}</h1>
       <div class="company">${esc(job.company || 'Undisclosed')} / ${esc(job.location || 'Remote')} ${job.salary ? `/ ${esc(job.salary)}` : ''} ${job.url ? `<a href="${esc(job.url)}" target="_blank" rel="noopener" style="border-bottom:1px solid var(--rule)">open posting ↗</a>` : ''}</div>
     </div>
-    <textarea class="proposal focus-proposal" id="focus-proposal" spellcheck="false">${esc(job.proposal || '')}</textarea>
+    <div class="focus-desc">${esc((job.description || '').slice(0, 900))}${(job.description || '').length > 900 ? '…' : ''}</div>
     <div class="focus-actions">
-      <button class="btn primary" data-focus="copy-open">Copy & open</button>
-      <button class="btn" data-focus="draft">${job.proposal ? 'Re-draft' : 'Draft'}</button>
+      <button class="btn primary" data-focus="open">Open posting ↗</button>
       ${job.tailored_tex ? `<a class="btn ghost" href="/api/jobs/${encodeURIComponent(job.id)}/resume.pdf" target="_blank" rel="noopener">Resume PDF</a>` : ''}
       <button class="btn" data-focus="applied">File it</button>
       <button class="btn ghost" data-focus="skip">Skip</button>
       <button class="btn ghost" data-focus="next">Next →</button>
     </div>
     <div class="focus-hints">
-      <span><kbd>C</kbd> copy</span><span><kbd>A</kbd> file</span><span><kbd>⌘↵</kbd> file</span><span><kbd>S</kbd> skip</span><span><kbd>J</kbd>/<kbd>K</kbd> move</span><span><kbd>esc</kbd> close</span>
+      <span><kbd>A</kbd> file</span><span><kbd>⌘↵</kbd> file</span><span><kbd>S</kbd> skip</span><span><kbd>J</kbd>/<kbd>K</kbd> move</span><span><kbd>esc</kbd> close</span>
     </div>
   </div>`;
-  $('#focus-proposal')?.addEventListener('input', (e) => scheduleSave(job.id, { proposal: e.target.value }));
 }
 
 async function advanceFocus(action) {
@@ -581,62 +573,22 @@ async function patchJob(id, patch) {
   } catch (e) { toast(e.message); }
 }
 
-async function draftOne(id) {
-  const btn = $(`[data-job="${CSS.escape(id)}"]`);
-  try {
-    const { job } = await api(`/api/jobs/${encodeURIComponent(id)}/draft`, { method: 'POST' });
-    const idx = S.jobs.findIndex((j) => j.id === id);
-    if (idx >= 0) S.jobs[idx] = job;
-    render();
-    return job;
-  } catch (e) { toast(e.message); throw e; }
-}
-
-async function draftMissing() {
-  if (S.drafting) return;
-  const ids = visibleJobs().filter((j) => j.status === 'new' && !j.proposal).slice(0, 5).map((j) => j.id);
-  if (!ids.length) return toast('Everything visible already has a draft.');
-  S.drafting = true;
-  render();
-  let done = 0;
-  for (const id of ids) {
-    toast(`Drafting ${done + 1} / ${ids.length}…`, 60000);
-    try {
-      const { job } = await api(`/api/jobs/${encodeURIComponent(id)}/draft`, { method: 'POST' });
-      const idx = S.jobs.findIndex((j) => j.id === id);
-      if (idx >= 0) S.jobs[idx] = job;
-      done++;
-    } catch (e) { toast(e.message); }
-  }
-  S.drafting = false;
-  render();
-  toast(`Drafted ${done} proposal${done === 1 ? '' : 's'}.`);
+function openPosting(job) {
+  if (!job) return;
+  if (!job.url) return toast('No posting URL for this job.');
+  window.open(job.url, '_blank', 'noopener');
 }
 
 async function fetchJobs() {
   const btns = $$('[data-action="fetch"]');
   btns.forEach((b) => { b.disabled = true; b.textContent = 'Fetching…'; });
-  toast('Fetching 12 sources…', 60000);
+  toast(`Fetching ${S.data.sources.length} sources…`, 60000);
   try {
     const data = await api('/api/fetch', { method: 'POST' });
     await load();
     toast(`Fetched ${data.fetched}. ${data.eligible} passed the filter, ${data.added} new.`);
   } catch (e) { toast(e.message); }
   finally { btns.forEach((b) => { b.disabled = false; b.textContent = 'Fetch'; }); }
-}
-
-function copyProposal(job) {
-  const text = job?.proposal || '';
-  if (!text) return toast('No draft yet. Press Draft first.');
-  navigator.clipboard.writeText(text).then(() => toast('Proposal copied.')).catch(() => toast('Could not copy.'));
-}
-
-function copyAndOpen(job) {
-  if (!job) return;
-  const text = job.proposal || '';
-  if (text) navigator.clipboard.writeText(text).catch(() => {});
-  if (job.url) window.open(job.url, '_blank', 'noopener');
-  toast(text ? 'Copied. Opening the posting.' : 'No draft. Opening the posting.');
 }
 
 async function surprise() {
@@ -661,15 +613,13 @@ function paletteActions() {
     { label: 'Go to Settings', hint: '5', run: () => go('settings') },
     { label: 'Fetch jobs from all sources', hint: 'R', run: fetchJobs },
     { label: 'Start a focus run', hint: 'F', run: startFocus },
-    { label: 'Draft missing proposals', hint: '', run: draftMissing },
     { label: 'Toggle night desk', hint: 'T', run: toggleTheme },
     { label: 'Open resume PDF', hint: '', run: () => window.open('/api/resume', '_blank') },
     { label: 'Export JSON', hint: '', run: () => { location.href = '/api/export?format=json'; } },
   ];
   if (job) {
     actions.unshift(
-      { label: `Copy proposal — ${job.title}`, hint: 'C', run: () => copyProposal(job) },
-      { label: `Copy & open — ${job.title}`, hint: 'O', run: () => copyAndOpen(job) },
+      { label: `Open posting — ${job.title}`, hint: 'O', run: () => openPosting(job) },
       { label: `Mark filed — ${job.title}`, hint: 'A', run: () => setStatus(job.id, 'applied') },
       { label: `Skip — ${job.title}`, hint: 'S', run: () => setStatus(job.id, 'skipped') },
     );
@@ -773,7 +723,6 @@ function bindView() {
     if (a === 'focus') startFocus();
     if (a === 'surprise') surprise();
     if (a === 'fetch') fetchJobs();
-    if (a === 'draft-missing') draftMissing();
     if (a === 'reset') resetAll();
   }));
   $$('[data-job]').forEach((el) => {
@@ -790,21 +739,20 @@ async function submitAdd(e) {
   const body = Object.fromEntries(form.entries());
   body.description = String(body.description || '');
   if (body.description.trim().length < 40) return toast('Paste the job description first.');
-  body.draft = true;
   const btn = $('#add-submit');
   btn.disabled = true;
-  btn.textContent = 'Scoring & drafting…';
+  btn.textContent = 'Scoring…';
   try {
     const { job } = await api('/api/manual', { method: 'POST', body: JSON.stringify(body) });
     await load();
     S.selected = job.id;
     go(body.region === 'georgia' ? 'georgia' : 'today');
-    toast(`Added. Score ${job.score}. Draft ready.`);
+    toast(`Added. Score ${job.score}.`);
   } catch (err) {
     toast(err.message);
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Score & draft';
+    btn.textContent = 'Score job';
   }
 }
 
@@ -839,13 +787,7 @@ async function caseAction(action) {
   const job = selectedJob();
   if (!job) return;
   if (action === 'close') { S.selected = null; S.caseId = null; render(); return; }
-  if (action === 'copy-open') return copyAndOpen(job);
-  if (action === 'copy') return copyProposal(job);
-  if (action === 'draft') {
-    toast('Drafting…', 60000);
-    try { await draftOne(job.id); toast('Draft ready.'); } catch {}
-    return;
-  }
+  if (action === 'open') return openPosting(job);
   if (action === 'tailor') {
     toast('Tailoring resume…', 120000);
     try {
@@ -871,18 +813,7 @@ async function focusAction(action) {
   const job = focusJob();
   if (!job) return;
   if (action === 'close') return closeFocus();
-  if (action === 'copy-open') return copyAndOpen(job);
-  if (action === 'draft') {
-    toast('Drafting…', 60000);
-    try {
-      const { job: updated } = await api(`/api/jobs/${encodeURIComponent(job.id)}/draft`, { method: 'POST' });
-      const idx = S.jobs.findIndex((j) => j.id === job.id);
-      if (idx >= 0) S.jobs[idx] = updated;
-      renderFocus();
-      toast('Draft ready.');
-    } catch (e) { toast(e.message); }
-    return;
-  }
+  if (action === 'open') return openPosting(job);
   if (action === 'applied') return advanceFocus('applied');
   if (action === 'skip') return advanceFocus('skip');
   if (action === 'next') { S.focusIndex = Math.min(S.focusIndex + 1, S.focusIds.length - 1); renderFocus(); }
@@ -929,8 +860,8 @@ document.addEventListener('keydown', (e) => {
   if (k === 'f') { e.preventDefault(); startFocus(); }
   if (k === 'j') { e.preventDefault(); moveSelection(1); }
   if (k === 'k') { e.preventDefault(); moveSelection(-1); }
-  if (k === 'enter' && S.selected) { e.preventDefault(); $('#case-proposal')?.focus(); }
-  if (k === 'c' && S.selected) { e.preventDefault(); copyProposal(selectedJob()); }
+  if (k === 'enter' && S.selected) { e.preventDefault(); openPosting(selectedJob()); }
+  if (k === 'o' && S.selected) { e.preventDefault(); openPosting(selectedJob()); }
   if (k === 'a' && S.selected) { e.preventDefault(); setStatus(S.selected, 'applied'); }
   if (k === 's' && S.selected) { e.preventDefault(); setStatus(S.selected, 'skipped'); }
   if (k === 'r') { e.preventDefault(); fetchJobs(); }
@@ -954,7 +885,6 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { e.preventDefault(); closeFocus(); }
   if (!typing && k === 'a') { e.preventDefault(); advanceFocus('applied'); }
   if (!typing && k === 's') { e.preventDefault(); advanceFocus('skip'); }
-  if (!typing && k === 'c') { e.preventDefault(); copyProposal(focusJob()); }
   if (!typing && k === 'j') { e.preventDefault(); S.focusIndex = Math.min(S.focusIndex + 1, S.focusIds.length - 1); renderFocus(); }
   if (!typing && k === 'k') { e.preventDefault(); S.focusIndex = Math.max(0, S.focusIndex - 1); renderFocus(); }
 });

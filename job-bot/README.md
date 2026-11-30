@@ -21,7 +21,8 @@ No cloud account. No noise.
 - **Pulls** from **16 sources**: RemoteOK, Remotive, Jobicy, Himalayas, HN Who is Hiring, LaraJobs, Djinni, Arbeitnow, Working Nomads, EU Remote Jobs, NoDesk, Jobspresso, **plus a Georgian feed** from MyCV.ge, Jobs.ge, HR.ge, and MyJobs.ge.
 - **Shows everything** it can parse: the **Shortlist** is deliberately tight (max 5); **All fetched** shows the full pool, with warnings for “3 years asked,” “7+ years,” “UK only,” “stack mismatch,” and non-English descriptions so you can filter by hand.
 - **Shortlist rules:** English or Georgian-local, ≤2 years required, no senior/lead, no stack mismatch, no location restriction, real skill overlap, and score ≥62 global / ≥36 Georgia. Everything else stays in All fetched.
-- **Filters** to engineering roles that fit a **2-year profile**: remote/hybrid Tbilisi, **max 3 years required** (3 allowed but flagged), no US/India/UK-only, no senior/lead, no internships, salary floor.
+- **Filters** to engineering roles that fit a **2-year profile**: remote/hybrid Tbilisi, **max 3 years required** (3 allowed but flagged), no US/India/UK-only, no senior/lead, salary floor. **Internships are kept in their own filter**, not shortlisted.
+- **Shows the source truth**: a **Sources** page lists every adapter, last count, latency, and failures, plus what can still be missed and direct board links.
 - **Scores 0–100** across fit, eligibility, money, and freshness — with a visible breakdown and “why this fits” reasons.
 - **Curates** the board: only roles you can actually go for, with one queue, quota, streak, and a focus review mode.
 - **Tailors your LaTeX resume** to each job with OpenCode Go, compiles it with Tectonic, and retries once if the PDF spills to two pages.
@@ -46,13 +47,14 @@ The first run seeds from `data/jobs.json` if it exists, then switches to `data/j
 ## The loop
 
 1. **Fetch** in the morning (button or `npm run fetch`).
-2. Open **Today**. The queue is the top `quota` jobs (default 10), sorted by score. Hit **Desk** to see everything.
+2. Open **Today**. The **Shortlist** is the tight top 5 (configurable); **All fetched** shows everything, and **Internships** shows intern roles.
 3. Open **Georgia** for the local feed (jobs.ge, hr.ge, MyJobs.ge via MyCV). The strip at the top links to the boards and a LinkedIn Georgia search.
 4. Hit **Start applying**. Focus mode gives you one job, the description, a timer, and two choices: file it or skip.
 5. **Open posting** opens the original listing in a new tab. Apply there, then mark **File**.
 6. Open the case file and **Tailor resume** when a job deserves it. Download the one-page PDF or the `.tex`.
 7. Follow-ups appear automatically two days after filing, then every three days.
 8. Check **Insights** once a week: applications, reply rate, streak, sources, score distribution.
+9. Open **Sources** when you want to audit coverage: per-source counts, latency, failures, and manual board links.
 
 ## Keyboard
 
@@ -68,6 +70,7 @@ The first run seeds from `data/jobs.json` if it exists, then switches to `data/j
 | `⌘K` / `Ctrl+K` | Command palette |
 | `1`–`5` | Today / Pipeline / Add / Insights / Settings |
 | `6` | Georgia desk |
+| `7` | Sources / coverage |
 | `esc` | Close focus, case file, or palette |
 | `r` | Fetch |
 
@@ -117,7 +120,7 @@ src/resume.mjs    opencode run → tailored .tex → Tectonic → one-page PDF
 npm test
 ```
 
-29 tests: scoring hard filters (including 4+ years, GEL salaries, Georgian titles, shortlist), source parsers for jobs.ge / hr.ge / MyCV / MyJobs / HN, salary parsing, iGaming bonus, manual bypass, rank order, plus an API integration test that boots the server on a temp DB and exercises bootstrap, manual add, file, follow-up, **resume tailor + PDF**, region filter, export, settings, and reset.
+30 tests: scoring hard filters (including 4+ years, GEL salaries, Georgian titles, shortlist), source parsers for jobs.ge / hr.ge / MyCV / MyJobs / HN, salary parsing, iGaming bonus, manual bypass, rank order, plus an API integration test that boots the server on a temp DB and exercises bootstrap, manual add, file, follow-up, **resume tailor + PDF**, region filter, export, settings, and reset.
 
 ## Guardrails
 

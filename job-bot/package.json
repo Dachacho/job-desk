@@ -1,14 +1,21 @@
 {
-  "name": "job-bot",
-  "version": "0.1.0",
+  "name": "job-desk",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Find remote engineering jobs, score them against your profile, draft proposals, and build a daily application queue.",
+  "description": "A private ledger for the job hunt: find remote engineering jobs, score them, draft proposals with OpenCode Go, and work a daily queue.",
   "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs",
     "fetch": "node bot.mjs fetch",
     "draft": "node bot.mjs draft",
-    "draft:ai": "node bot.mjs draft --ai",
-    "today": "node bot.mjs today --open",
-    "stats": "node bot.mjs stats"
+    "draft:ai": "node bot.mjs draft",
+    "daily": "node bot.mjs fetch && node bot.mjs draft --limit=5",
+    "stats": "node bot.mjs stats",
+    "export": "node bot.mjs export",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.5"
   }
 }

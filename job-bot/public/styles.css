@@ -203,6 +203,8 @@ button { cursor: pointer; }
 .row-reasons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 5px; }
 .reason { font: 10px/1.4 var(--mono); color: var(--muted); border-bottom: 1px dotted var(--rule); }
 .reason.hot { color: var(--cobalt); border-color: var(--cobalt); }
+.reason.warn { color: var(--stamp); border-color: var(--stamp); }
+.lang-tag { font: 9px/1.2 var(--mono); color: var(--stamp); border: 1px solid var(--stamp); padding: 2px 4px; margin-left: 4px; text-transform: uppercase; }
 .row-side { text-align: right; }
 .row-pay { font: 11px/1.4 var(--mono); color: var(--moss); }
 .row-age { font: 10px/1.4 var(--mono); color: var(--muted); margin-top: 2px; }

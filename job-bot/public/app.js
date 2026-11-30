@@ -93,7 +93,8 @@ function visibleJobs() {
   if (S.view === 'georgia') list = list.filter((j) => j.region === 'georgia');
   else list = list.filter((j) => j.region !== 'georgia');
   let queue = false;
-  if (S.filter === 'queue') { list = list.filter((j) => j.status === 'new'); queue = true; }
+  if (S.filter === 'queue') { list = list.filter((j) => j.status === 'new' && j.curated); queue = true; }
+  else if (S.filter === 'fetched') list = list.filter((j) => j.status === 'new');
   else if (S.filter === 'new') list = list.filter((j) => j.status === 'new');
   else if (S.filter === 'part') list = list.filter((j) => j.is_part || j.is_contract);
   else if (S.filter === 'fresh') list = list.filter((j) => daysAgo(j.date) <= 7);
@@ -104,7 +105,7 @@ function visibleJobs() {
   if (S.q) {
     const q = S.q.toLowerCase();
     list = list.filter((j) =>
-      `${j.title} ${j.company} ${j.location} ${j.source} ${(j.skills || []).join(' ')}`.toLowerCase().includes(q));
+      `${j.title} ${j.company} ${j.location} ${j.source} ${j.language || ''} ${(j.skills || []).join(' ')} ${(j.warnings || []).join(' ')}`.toLowerCase().includes(q));
   }
   if (S.sort === 'date') list.sort((a, b) => String(b.date).localeCompare(String(a.date)));
   else if (S.sort === 'company') list.sort((a, b) => String(a.company).localeCompare(String(b.company)));
@@ -132,16 +133,18 @@ function statsLine(stats) {
 }
 
 function row(job) {
-  const reasons = (job.reasons || []).slice(0, 4).map((r, i) =>
+  const reasons = (job.reasons || []).slice(0, 3).map((r, i) =>
     `<span class="reason ${i === 0 ? 'hot' : ''}">${esc(r)}</span>`).join('');
+  const warn = (job.warnings || []).find((w) => !/No salary|Low skill/.test(w));
+  const warnHtml = warn ? `<span class="reason warn">${esc(warn)}</span>` : '';
   const pay = job.salary ? esc(job.salary) : (job.salaryInfo?.maxMonthly ? `~$${Math.round(job.salaryInfo.maxMonthly / 100) / 10}k/mo` : '');
   return `
   <div class="row ${scoreClass(job.score)} ${S.selected === job.id ? 'sel' : ''}" data-job="${esc(job.id)}" role="button" tabindex="0">
     <div class="stamp" title="Fit score">${job.score}</div>
     <div class="row-main">
       <div class="row-title">${job.region === 'georgia' ? '<span class="geo-tag">GE</span>' : ''}${esc(job.title)}</div>
-      <div class="row-company"><b>${esc(job.company || 'Undisclosed')}</b><span class="sep">/</span><span>${esc(job.source)}</span><span class="sep">/</span><span>${esc(job.location || 'Remote')}</span></div>
-      <div class="row-reasons">${reasons}</div>
+      <div class="row-company"><b>${esc(job.company || 'Undisclosed')}</b><span class="sep">/</span><span>${esc(job.source)}</span><span class="sep">/</span><span>${esc(job.location || 'Remote')}</span>${job.language && job.language !== 'en' ? `<span class="lang-tag">${esc(job.language)}</span>` : ''}</div>
+      <div class="row-reasons">${reasons}${warnHtml}</div>
     </div>
     <div class="row-side">
       <div class="row-pay">${pay}</div>
@@ -160,10 +163,13 @@ function viewToday() {
   const quota = S.data.settings.quota || 10;
   const regionJobs = S.jobs.filter((j) => j.region === (isGeorgia ? 'georgia' : 'global'));
   const totalNew = regionJobs.filter((j) => j.status === 'new').length;
+  const curatedNew = regionJobs.filter((j) => j.status === 'new' && j.curated).length;
   const title = isGeorgia ? 'Georgia desk' : "Today's desk";
   const sub = S.filter === 'queue'
-    ? (list.length ? `${list.length} in ${isGeorgia ? 'the local queue' : "today's queue"} / ${totalNew} new` : 'Queue clear.')
-    : `${list.length} shown / ${totalNew} new`;
+    ? (list.length ? `${list.length} in ${isGeorgia ? 'the local queue' : "today's queue"} / ${totalNew} fetched` : 'Queue clear.')
+    : S.filter === 'fetched'
+      ? `${list.length} fetched / ${curatedNew} curated`
+      : `${list.length} shown / ${totalNew} fetched`;
   return `
   <header class="masthead">
     <div class="masthead-top">
@@ -201,7 +207,7 @@ function georgiaStrip() {
 
 function toolbar(count) {
   const chips = [
-    ['queue', 'Queue'], ['fresh', 'Fresh'], ['part', 'Part-time'],
+    ['queue', 'Queue'], ['fetched', 'All fetched'], ['fresh', 'Fresh'], ['part', 'Part-time'],
     ...(S.data.stats.followUpsDue ? [['followups', `Follow-ups ${S.data.stats.followUpsDue}`]] : []),
     ['all', 'Desk'],
   ];
@@ -231,9 +237,10 @@ function emptyLedger() {
     </div>`;
   }
   return `<div class="empty">
-    <h3>The queue is clear.</h3>
-    <p>Fetch a new batch, or paste a job you found on Upwork or LinkedIn. Nothing gets submitted until you say so.</p>
+    <h3>The curated queue is clear.</h3>
+    <p>Fetch a new batch, show everything fetched, or paste a job you found on Upwork or LinkedIn. Nothing gets submitted until you say so.</p>
     <button class="btn primary" data-action="fetch">Fetch jobs</button>
+    ${S.filter === 'queue' ? '<button class="btn ghost" data-filter="fetched">Show all fetched</button>' : ''}
     <a class="btn ghost" href="#/add">Add a job</a>
     <button class="btn ghost" data-filter="all">Show the full desk</button>
   </div>`;
@@ -405,6 +412,7 @@ function renderCase() {
       <span>${esc(job.location || 'Remote')}</span>
       <span>${job.salary ? esc(job.salary) : 'salary not listed'}</span>
       <span>${relativeAge(job.date)}</span>
+      ${job.language && job.language !== 'en' ? `<span>JD ${esc(job.language)}</span>` : ''}
       ${job.url ? `<a href="${esc(job.url)}" target="_blank" rel="noopener">Open posting ↗</a>` : ''}
     </div>
     ${due ? `<div class="followup">Follow-up due. Send a short nudge and mark it.</div>` : ''}

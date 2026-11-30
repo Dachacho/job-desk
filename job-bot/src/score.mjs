@@ -16,13 +16,13 @@ import { clamp, daysAgo, detectLanguage, lower, parseSalary } from './util.mjs';
  * counts years that sit in a requirement clause.
  */
 
-const SENIOR = /\b(senior|sr\.?|lead|principal|staff|head|director|vp|vice president|chief|manager|architect|supervisor)\b|უფროსი|ლიდი|მთავარი|ხელმძღვანელ/i;
+const SENIOR = /\b(senior|sr\.?|leads?|principal|staff|head|director|vp|vice president|chief|manager|architect|supervisor)\b|უფროსი|ლიდი|მთავარი|ხელმძღვანელ/i;
 const INTERN = /\b(intern|internship|trainee|apprentice|graduate program|working student)\b|სტაჟიორ|სტაჟირებ|ინტერნ|პრაქტიკანტ/i;
-const JUNIOR = /\b(junior|jr\.?|entry.level|entry|graduate|new grad|associate|trainee)\b|უმცროსი|დამწყებ/i;
+const JUNIOR = /\b(juniors?|jr\.?|entry.level|entry|graduate|new grad|associate|trainee)\b|უმცროსი|დამწყებ/i;
 const MID = /\b(mid.level|mid|intermediate)\b/i;
 
 /** Roles that are not software engineering at all. */
-const NON_ENG = /\b(sales|marketing|growth|recruit|talent|hr|people ops|customer success|customer support|support engineer|solutions engineer|solutions engineering|solutions architect|sales engineer|sales engineering|pre-sales|presales|developer advocate|developer relations|devrel|account manager|project manager|product manager|program manager|operations manager|office manager|business analyst|data analyst|financial|accountant|finance|legal|counsel|lawyer|writer|editor|content|designer|ux|ui designer|graphic|social media|community manager|coordinator|assistant|specialist|consultant|technician|nurse|doctor|teacher|driver|mechanic|electrician|plumber|mechanical|electrical|plumbing|hvac|construction|civil|structural|mep engineer|procurement|inventory|logistics|supply chain|warehouse)\b|გაყიდვ|ბუღალტერ|მარკეტინგ|დიზაინერ|ოპერატორ|მიმტან|მზარეულ|ექიმ|მასწავლებ|იურისტ|მენეჯერ|დირექტორ|კონსულტანტ|სპეციალისტ|ანალიტიკოს|მკვლევარ|არქიტექტორ|ტექნიკოს|მშენებ|კონსტრუქციულ|კონსტრუქტორ|მექანიკ|ელექტრ|შესყიდვ|მარაგ|ლოგისტ/i;
+const NON_ENG = /\b(sales|marketing|recruit|people ops|talent acquisition|talent partner|talent manager|customer success|customer support|support engineer|solutions engineer|solutions engineering|solutions architect|sales engineer|sales engineering|pre-sales|presales|developer advocate|developer relations|devrel|account manager|project manager|product manager|program manager|operations manager|office manager|business analyst|data analyst|financial|accountant|finance|legal|counsel|lawyer|writer|editor|content|designer|ux|ui designer|graphic|social media|community manager|coordinator|assistant|specialist|consultant|technician|nurse|doctor|teacher|driver|mechanic|electrician|plumber|mechanical|electrical|plumbing|hvac|construction|civil|structural|mep engineer|procurement|inventory|logistics|supply chain|warehouse)\b|გაყიდვ|ბუღალტერ|მარკეტინგ|დიზაინერ|ოპერატორ|მიმტან|მზარეულ|ექიმ|მასწავლებ|იურისტ|მენეჯერ|დირექტორ|კონსულტანტ|სპეციალისტ|ანალიტიკოს|მკვლევარ|არქიტექტორ|ტექნიკოს|მშენებ|კონსტრუქციულ|კონსტრუქტორ|მექანიკ|ელექტრ|შესყიდვ|მარაგ|ლოგისტ/i;
 
 /** Stacks the candidate does not work in. Only used when they dominate the title. */
 const MISMATCH_STACK = /(?:\bruby\b|\brails\b|\bgolang\b|\bgo\s*\/|\/\s*go\b|\(\s*go\s*\)|\bgo\s+developer\b|\brust\b|\bkotlin\b|\bswift\b|\bscala\b|\belixir\b|\berlang\b|\bclojure\b|\bhaskell\b|\bperl\b|\.net\b|\bdotnet\b|\bc#|\bjava\b|\bandroid\b|\bios\b|\bunity\b|\bunreal\b|\bembedded\b|\bfirmware\b|\bfpga\b|\bsalesforce\b|\bsap\b|\babap\b|\bcobol\b|\bfortran\b)/i;
@@ -77,20 +77,20 @@ const SKILLS = [
 ];
 
 const ROLE_RULES = [
-  ['fullstack', /\bfull[\s-]?stack\b/i],
-  ['ai', /\b(ai|ml|machine learning|llm|genai) (?:product |software |platform )?engineer\b|\bai developer\b|\bml engineer\b/i],
-  ['data', /\b(data analyst|data scientist|business intelligence|bi analyst|analytics analyst|research scientist)\b/i],
-  ['data-eng', /\b(data engineer|analytics engineer|etl developer|data platform)\b/i],
-  ['devops', /\b(devops|sre|site reliability|platform engineer|infrastructure engineer|cloud engineer|system administrator|sysadmin|it administrator)\b/i],
-  ['qa', /\b(qa|quality assurance|test automation|sdet|tester|test engineer)\b/i],
-  ['mobile', /\b(ios|android|react native|flutter|swift|kotlin)\b/i],
+  ['fullstack', /\bfull[\s-]?stacks?\b/i],
+  ['ai', /\b(ai|ml|machine learning|llm|genai)(?:\s*\/\s*(?:ai|ml|machine learning|llm|genai))?\s+(?:product |software |platform )?engineers?\b|\bai developers?\b|\bml engineers?\b/i],
+  ['data', /\b(data analysts?|data scientists?|business intelligence|bi analysts?|analytics analysts?|research scientists?)\b/i],
+  ['data-eng', /\b(data engineers?|analytics engineers?|etl developers?|data platform)\b/i],
+  ['devops', /\b(devops|sres?|site reliability engineers?|platform engineers?|infrastructure engineers?|cloud engineers?|system administrators?|sysadmins?|it administrators?)\b/i],
+  ['qa', /\b(qa|quality assurance|test automation|sdet|testers?|test engineers?)\b/i],
+  ['mobile', /\b(ios|android|react native|flutter|swift|kotlin)\b|\b(?:ios|android) developers?\b/i],
   ['game', /\b(unity|unreal|game|gamedev)\b/i],
   ['embedded', /\b(embedded|firmware|fpga|rtos|microcontroller|hardware)\b/i],
-  ['security', /\b(security engineer|pentest|penetration|soc analyst|appsec|infosec)\b/i],
-  ['frontend', /\b(frontend|front-end|front end|react|vue|angular|ui engineer|web developer|javascript engineer)\b/i],
-  ['backend', /\b(backend|back-end|back end|api engineer|server engineer|software engineer|software developer|founding engineer|product engineer|platform developer|web engineer|developer|programmer)\b/i],
-  ['generic', /\b(engineer|swe|sde|mts|member of technical staff|technical staff)\b/i],
-  ['backend', /დეველოპერ|პროგრამისტ|ვებ|პროგრამულ/i],
+  ['security', /\b(security engineers?|pentest|penetration|soc analysts?|appsec|infosec)\b/i],
+  ['frontend', /\b(frontend|front-end|front end|react|vue|angular|ui engineers?|web developers?|javascript engineers?)\b/i],
+  ['backend', /\b(backend|back-end|back end|api engineers?|server engineers?|software engineers?|software developers?|founding engineers?|product engineers?|platform developers?|web engineers?|developers?|programmers?)\b/i],
+  ['generic', /\b(engineers?|swe|sde|mts|member of technical staff|technical staff)\b/i],
+  ['backend', /დეველოპერ|პროგრამისტ|ვებ[- ]?(?:დეველოპ|პროგრამ|ინჟინ|აპლ|გვერდ|საიტ|სერვის|ტექნოლოგ)|პროგრამულ/i],
   ['devops', /ადმინისტრატორ|სისტემურ/i],
   ['data-eng', /მონაცემთ/i],
   ['qa', /ტესტერ/i],
@@ -213,7 +213,7 @@ export function evaluate(job, config = {}, { manual = false } = {}) {
   const hits = skillHits(hay);
   const coreHits = hits.filter((h) => h.core);
   const titleStack = hits.some((h) => h.core && h.re.test(title));
-  const descEng = coreHits.length >= 2 && /\b(engineer|developer|software|backend|frontend|api|platform)\b/i.test(hay);
+  const descEng = coreHits.length >= 2 && /\b(engineers?|developers?|software|backend|frontend|api|platform)\b/i.test(hay);
   const isEng = !nonEngTitle && (family !== 'none' || descEng);
 
   const senior = SENIOR.test(titleLower);
@@ -407,7 +407,7 @@ export function evaluate(job, config = {}, { manual = false } = {}) {
 export function scoreJobs(jobs, config) {
   return jobs
     .map((job) => ({ ...job, ...evaluate(job, config) }))
-    .filter((job) => job.isEng || job.intern || job.skills.length >= 3)
+    .filter((job) => job.isEng || job.intern)
     .sort((a, b) => b.score - a.score || daysAgo(a.date) - daysAgo(b.date));
 }
 

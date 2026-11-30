@@ -155,6 +155,31 @@ test('bare Georgian administrator and MSc/PhD titles are not shortlisted', () =>
   assert.ok(phd.blockers.includes('MSc/PhD requirement'));
 });
 
+test('Georgian food-service titles are not treated as web roles', () => {
+  const ev = evaluate({
+    ...base,
+    title: 'კვებისა და სასმელების სუპერვაიზერი',
+    region: 'georgia',
+    location: 'Tbilisi, Georgia',
+    tags: [],
+    job_type: '',
+    description: 'სასტუმროს კვების სერვისი და გუნდის ზედამხედველობა.',
+  }, { minSalary: 1500, shortlistScoreGeorgia: 36 });
+  assert.equal(ev.isEng, false);
+  assert.equal(ev.shortlist, false);
+});
+
+test('plural engineering titles and pay-rate "hr" are handled correctly', () => {
+  const ai = evaluate({ ...base, title: 'AI/ML Engineer - Fully Remote | $85/hr' }, config);
+  assert.equal(ai.isEng, true);
+  assert.equal(ai.roleFamily, 'ai');
+  const growth = evaluate({ ...base, title: 'Growth Engineer' }, config);
+  assert.equal(growth.isEng, true);
+  const plural = evaluate({ ...base, title: 'Software Engineers' }, config);
+  assert.equal(plural.isEng, true);
+  assert.equal(plural.roleFamily, 'backend');
+});
+
 test('manual jobs bypass hard filters', () => {
   const ev = evaluate({ ...base, title: 'Senior Staff Engineer' }, config, { manual: true });
   assert.equal(ev.eligible, true);

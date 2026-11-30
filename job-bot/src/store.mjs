@@ -312,6 +312,12 @@ export function saveSourceRuns(reports = [], meta = []) {
     const m = byKey[r.key] || {};
     stmt.run(r.key, r.name || m.name || r.key, m.region || 'global', r.count || 0, r.ms || 0, r.ok ? 1 : 0, r.error || '', now);
   }
+  // Drop adapters that no longer exist (e.g. a retired source), so the
+  // Sources page cannot report a stale failure forever.
+  const keys = reports.map((r) => r.key);
+  if (keys.length) {
+    db.prepare(`DELETE FROM source_runs WHERE key NOT IN (${keys.map(() => '?').join(',')})`).run(...keys);
+  }
   return getSourceRuns();
 }
 
@@ -335,17 +341,18 @@ export function reconcile(settings = cachedSettings) {
   const upd = db.prepare(`
     UPDATE jobs SET score = ?, fit = ?, eligibility = ?, money = ?, speed = ?,
       breakdown = ?, reasons = ?, warnings = ?, blockers = ?, role_family = ?, skills = ?, is_part = ?, is_contract = ?,
-      curated = ?, shortlist = ?, intern = ?, hidden = 0, updated_at = ? WHERE id = ?
+      curated = ?, shortlist = ?, intern = ?, hidden = ?, updated_at = ? WHERE id = ?
   `);
   for (const row of rows) {
     const job = rowToJob(row);
     const ev = evaluate(job, settings, { manual: job.source === 'Manual' });
+    const hide = job.source !== 'Manual' && !ev.isEng && !ev.intern ? 1 : 0;
     upd.run(
       Math.round(ev.score), Math.round(ev.fit), Math.round(ev.eligibility), Math.round(ev.money), Math.round(ev.speed),
       JSON.stringify(ev.breakdown || {}), JSON.stringify(ev.reasons || []), JSON.stringify(ev.warnings || []),
       JSON.stringify(ev.blockers || []), ev.roleFamily || '', JSON.stringify(ev.skills || []),
       ev.partTime ? 1 : 0, ev.contract ? 1 : 0,
-      ev.curated ? 1 : 0, ev.shortlist ? 1 : 0, ev.intern ? 1 : 0, isoNow(), job.id,
+      ev.curated ? 1 : 0, ev.shortlist ? 1 : 0, ev.intern ? 1 : 0, hide, isoNow(), job.id,
     );
   }
 }

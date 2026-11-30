@@ -42,7 +42,7 @@ The first run seeds from `data/jobs.json` if it exists, then switches to `data/j
 ## The loop
 
 1. **Fetch** in the morning (button or `npm run fetch`).
-2. Open **Today**. The desk is sorted by score, filtered to what you can actually get.
+2. Open **Today**. The queue is the top `quota` jobs (default 10), sorted by score. Hit **Desk** to see everything.
 3. Hit **Start applying**. Focus mode gives you one job, the proposal, a timer, and two choices: file it or skip.
 4. **Copy & open** puts the proposal on your clipboard and opens the posting. Paste, submit, mark **File**.
 5. Follow-ups appear automatically two days after filing, then every three days.

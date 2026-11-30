@@ -14,11 +14,18 @@ node bot.mjs draft        # template proposals for the top 12
 node bot.mjs today --open # build and open the daily queue
 ```
 
-With an AI key:
+With your OpenCode Go subscription (no API key needed):
+
+```bash
+node bot.mjs draft --ai
+```
+
+It shells out to `opencode run --model opencode-go/deepseek-v4.1-flash`, so it uses the same subscription as your OpenCode session. Change the model in `config.json` → `opencodeModel`, or override with `OPENCODE_MODEL`.
+
+Optional fallbacks:
 
 ```bash
 GEMINI_API_KEY=... node bot.mjs draft --ai
-# or
 OPENAI_API_KEY=... node bot.mjs draft --ai
 ```
 
@@ -75,11 +82,11 @@ data/today.html  →  open job → copy proposal → submit → mark applied
 | Option | Cost | Quality | How |
 |---|---|---|---|
 | Template | $0 | Decent, deterministic | default |
+| **OpenCode Go** | **Included in your sub** | **Good** | `node bot.mjs draft --ai` (shells out to `opencode run`) |
 | Gemini API | Free tier / cheap | Good | `GEMINI_API_KEY` |
 | OpenAI API | Pay per token | Good | `OPENAI_API_KEY` |
-| OpenCode agent | Uses your OpenCode session | Best contextual | run the queue through an OpenCode command/skill |
 
-The bot cannot call the agent that built it. At runtime it needs either a template, an API key, or an agent in the loop.
+The bot cannot call the agent that built it directly. It uses the local `opencode` CLI, which authenticates through your OpenCode Go subscription — same account, separate session.
 
 ---
 

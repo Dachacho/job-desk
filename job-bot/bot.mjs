@@ -14,7 +14,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { exec } from 'node:child_process';
+import { exec, execFile } from 'node:child_process';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(ROOT, 'data');
@@ -43,6 +43,14 @@ const clean = (html) =>
     .trim();
 
 const lower = (s) => String(s ?? '').toLowerCase();
+const stripFences = (t) => String(t ?? '').replace(/^```[a-z]*\s*/i, '').replace(/```\s*$/i, '').trim();
+const execFileAsync = (cmd, args, opts) =>
+  new Promise((resolve, reject) => {
+    execFile(cmd, args, opts, (err, stdout, stderr) => {
+      if (err) reject(new Error(String(stderr || err.message).slice(0, 500)));
+      else resolve(stdout);
+    });
+  });
 const daysAgo = (d) => {
   const t = Date.parse(d);
   if (!t) return 999;
@@ -409,6 +417,24 @@ Write a proposal of 100-130 words. Rules:
 Return only the proposal.`;
 
   try {
+    // OpenCode Go subscription (no API key). Requires the local `opencode` CLI.
+    if (process.env.OPENCODE_NO !== '1') {
+      const model = process.env.OPENCODE_MODEL || CONFIG.opencodeModel || 'opencode-go/deepseek-v4.1-flash';
+      const out = await execFileAsync(
+        'opencode',
+        ['run', '--model', model, '--format', 'json', '--archived', `${prompt}\n\nDo not use tools. Return only the proposal text.`],
+        { cwd: ROOT, timeout: 120000, maxBuffer: 10 * 1024 * 1024 },
+      );
+      const text = out
+        .split('\n')
+        .map((line) => { try { return JSON.parse(line); } catch { return null; } })
+        .filter((e) => e && e.type === 'text')
+        .map((e) => e.part?.text || '')
+        .join('')
+        .trim();
+      if (text) return { text: stripFences(text), by: `opencode:${model}` };
+    }
+
     if (process.env.OPENAI_API_KEY) {
       const base = process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1';
       const model = process.env.OPENAI_MODEL || 'gpt-4.1-mini';
@@ -428,7 +454,7 @@ Return only the proposal.`;
       });
       if (!res.ok) throw new Error(`OpenAI ${res.status}: ${await res.text()}`);
       const data = await res.json();
-      return { text: data.choices?.[0]?.message?.content?.trim(), by: `openai:${model}` };
+      return { text: stripFences(data.choices?.[0]?.message?.content), by: `openai:${model}` };
     }
 
     if (process.env.GEMINI_API_KEY) {
@@ -448,7 +474,7 @@ Return only the proposal.`;
       if (!res.ok) throw new Error(`Gemini ${res.status}: ${await res.text()}`);
       const data = await res.json();
       const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text).join('').trim();
-      return { text, by: `gemini:${model}` };
+      return { text: stripFences(text), by: `gemini:${model}` };
     }
   } catch (err) {
     console.error(`  ! AI draft failed: ${err.message}`);

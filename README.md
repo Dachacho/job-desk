@@ -9,10 +9,26 @@ A private workspace for the job hunt. The product is **Job Desk**: a local, cura
 - `resume/main.tex` — LaTeX source; `main.pdf` compiled
 - `archive/` — earlier strategy drafts, kept for reference
 
+## Current snapshot
+
+Job Desk's scoring and scraping layers were rebuilt in December 2026:
+
+```
+906 raw fetched → 567 stored/scored → 610 jobs on the board
+67 curated · 15 shortlist matches (4 global + 11 Georgia) · 21 internships
+16/16 sources healthy
+```
+
+The scoring now uses weighted stack matching with word boundaries, requirement-only years, role families, real location parsing (including European/LATAM country-only roles and HN `REMOTE (Canada)` segments), and per-job “why not shortlisted” blockers. Scraping now paginates Himalayas, Jobicy, Arbeitnow, HR.ge's public search API, the full Jobs.ge page, and multi-query MyCV, with cross-source dedupe.
+
 ## Quick start
 
 ```bash
 cd job-bot
+cp ../.env.example ../.env
+cp config.example.json config.json
+cp ../resume/main.tex ../resume/main.local.tex
+# edit ../.env and ../resume/main.local.tex
 npm run dev
 ```
 
@@ -24,3 +40,10 @@ npm test           # 43 tests
 ```
 
 Everything stays local. Job data lives in `job-bot/data/jobdesk.db` and is gitignored.
+
+## Secrets
+
+- `.env`, `job-bot/config.json`, `job-bot/data/`, `resume/main.local.tex`, `resume/main.pdf`, and tailored resumes are **gitignored**.
+- No API keys are committed. Optional `OPENAI_API_KEY` / `GEMINI_API_KEY` go in `.env` only; the default path uses the local OpenCode CLI.
+- Use a **private** GitHub repository: `job-hunt/` and `archive/` contain personal job-search notes.
+- Scan before publishing: `git grep -n -E '(sk-|ghp_|github_pat_|AKIA|AIza|xox[baprs]-|BEGIN .*PRIVATE KEY)'`.

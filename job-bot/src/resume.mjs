@@ -4,10 +4,14 @@ import zlib from 'node:zlib';
 import { DATA_DIR, ROOT } from './config.mjs';
 import { execFileAsync, hash, stripFences } from './util.mjs';
 
-const BASE_TEX = path.join(ROOT, '..', 'resume', 'main.tex');
+const BASE_TEX = path.resolve(ROOT, '..', process.env.JOBDESK_RESUME || 'resume/main.local.tex');
+const FALLBACK_TEX = path.resolve(ROOT, '..', 'resume/main.tex');
 
 export async function readBaseResume() {
-  return fs.readFile(BASE_TEX, 'utf8');
+  for (const file of [BASE_TEX, FALLBACK_TEX]) {
+    try { return await fs.readFile(file, 'utf8'); } catch {}
+  }
+  throw new Error('No resume found. Copy resume/main.tex to resume/main.local.tex and edit it.');
 }
 
 export function normalizeTex(text) {

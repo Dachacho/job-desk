@@ -25,7 +25,7 @@ async function waitFor(url, tries = 60) {
 before(async () => {
   child = spawn(process.execPath, ['server.mjs'], {
     cwd: path.resolve(import.meta.dirname, '..'),
-    env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', JOBDESK_DB: DB, OPENCODE_NO: '1' },
+    env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', JOBDESK_DB: DB, JOBDESK_RESUME: 'resume/main.tex', OPENCODE_NO: '1' },
     stdio: 'ignore',
   });
   await waitFor(`${BASE}/api/health`);

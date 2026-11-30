@@ -1,0 +1,32 @@
+{
+  "profile": "Backend engineer with 2 years of production experience. TypeScript/Node.js and PHP/Laravel, PostgreSQL, Redis, Docker, queues, and AI/LLM integrations.",
+  "rate": "Flexible",
+  "hours": "20h/week",
+  "timezone": "Remote (EU/US overlap)",
+  "minSalary": 1500,
+  "experienceYears": 2,
+  "maxRequiredYears": 3,
+  "shortlistSize": 5,
+  "shortlistScore": 68,
+  "shortlistScoreGeorgia": 36,
+  "gelToUsd": 0.37,
+  "opencodeModel": "opencode-go/deepseek-v4.1-flash",
+  "sources": {
+    "mycv": true,
+    "jobsge": true,
+    "hrge": true,
+    "myjobs": true,
+    "remoteok": true,
+    "remotive": true,
+    "jobicy": true,
+    "himalayas": true,
+    "hn": true,
+    "larajobs": true,
+    "djinni": true,
+    "arbeitnow": true,
+    "workingnomads": true,
+    "euremote": true,
+    "nodesk": true,
+    "pyjobs": true
+  }
+}

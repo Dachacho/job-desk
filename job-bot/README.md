@@ -16,6 +16,36 @@ No cloud account. No noise.
 └──────────────────────────────────────────────────────────────────┘
 ```
 
+## Current snapshot
+
+The scoring and scraping layers were rebuilt in December 2026. Current local run:
+
+```
+906 raw fetched → 567 stored/scored → 610 jobs on the board
+67 curated · 15 shortlist matches (4 global + 11 Georgia) · 21 internships
+16/16 sources healthy
+```
+
+Global shortlist at the time of writing: Laravel backend 84, Canonical security software engineer 76, Canonical microservices engineer 72, strong junior full-stack 71. The tight list is intentionally small; the full engineering pool stays in **All fetched**.
+
+The old scoring bugs that were removed:
+
+- `AI` no longer matches inside “said”, “email”, or “detail”.
+- `Java` no longer matches inside “JavaScript”.
+- Years are read only from requirement clauses, so “founded 12 years ago” and “5+ preferred” do not reject a 2-year role.
+- Data Analyst, QA, sales/solutions engineering, DevRel, support, design, construction, and food-service titles no longer outrank backend/full-stack roles.
+- Country-only remote roles (Ireland, Spain, Poland, Canada, Uruguay, EEA, and similar) are treated as restricted; Europe / EMEA / worldwide / Tbilisi stay eligible.
+- HN location segments such as `REMOTE (Canada)` and `REMOTE (UK)` are parsed instead of being treated as worldwide.
+- Georgian substring matches are fixed: `კვებისა` (food) no longer matches `ვებ` (web).
+
+Scraping changes:
+
+- Himalayas offset pagination, Jobicy industry/geo/tag queries, Arbeitnow multi-page with rate-limit backoff.
+- HR.ge now uses its public search API instead of the broken SSR pagination.
+- MyCV multi-query across backend/frontend/DevOps/QA/stack terms.
+- Full Jobs.ge first page, PyJobs added, dead Jobspresso removed.
+- Cross-source dedupe, retries, and a global HTTP concurrency cap.
+
 ## What it does
 
 - **Pulls** from **16 sources**: RemoteOK, Remotive, Jobicy, Himalayas, HN Who is Hiring, LaraJobs, Djinni, Arbeitnow, Working Nomads, EU Remote Jobs, NoDesk, PyJobs, **plus a Georgian feed** from MyCV.ge, Jobs.ge, HR.ge, and MyJobs.ge.
@@ -39,10 +69,18 @@ No cloud account. No noise.
 Requires **Node 22.5+** (for `node:sqlite`) and **Tectonic** (for resume compilation: `brew install tectonic`). No npm dependencies.
 
 ```bash
+cd job-bot
+cp ../.env.example ../.env          # local settings; gitignored
+cp config.example.json config.json  # optional overrides; gitignored
+cp ../resume/main.tex ../resume/main.local.tex
+# edit ../.env and ../resume/main.local.tex with your details
+
 npm run dev        # http://127.0.0.1:4317
 npm run fetch      # pull + score from 16 sources
 npm test           # score, source, and API tests
 ```
+
+`resume/main.tex` is a generic template. Job Desk prefers `resume/main.local.tex` when it exists, so your real resume never has to be committed.
 
 The first run seeds from `data/jobs.json` if it exists, then switches to `data/jobdesk.db`.
 
@@ -81,24 +119,26 @@ In focus mode: `a` file, `s` skip, `j`/`k` move, `⌘↵` file, `esc` close.
 ## Architecture
 
 ```
+src/config.mjs    .env loader + optional config.json (both local-only)
+        │
 src/sources.mjs   16 adapters → one normalized job shape (4 Georgian)
         │
-src/score.mjs     hard filters → 0–100 score + breakdown + reasons
+src/score.mjs     hard filters → 0–100 score + breakdown + reasons + blockers
         │
 src/store.mjs     SQLite (node:sqlite): jobs, settings, events, tailored resumes
         │
 server.mjs        HTTP API + static files on 127.0.0.1:4317
         │
-public/           vanilla SPA: Today, Georgia, Pipeline, Add, Insights, Settings
+public/           vanilla SPA: Today, Georgia, Pipeline, Add, Insights, Sources, Settings
         │
 src/resume.mjs    opencode run → tailored .tex → Tectonic → one-page PDF
 ```
 
 - **Hard filters:** engineering title, location eligibility, **max required years (default 3)**, seniority, salary floor, skill overlap. GEL salaries are converted with `gelToUsd` before the USD floor.
-- **Score:** fit 40 · eligibility 25 · money 20 · freshness 15. iGaming gets a domain bonus; stack mismatches are penalized but not excluded.
+- **Score:** role 22 · skills 28 · experience 15 · domain 5 · location 15 · money 8 · freshness 7. iGaming gets a domain bonus; stack mismatches are penalized and blocked from the shortlist.
 - **State:** jobs, statuses, notes, tailored resumes, events, settings. `data/` is gitignored.
-- **Resume:** `opencode run --model opencode-go/deepseek-v4.1-flash --format json --archived`, then Tectonic. Change the model in Settings or `config.json`.
-- **Resume:** the base is `../resume/main.tex`; tailored files live in `data/tailored/`.
+- **Resume:** `opencode run --model opencode-go/deepseek-v4.1-flash --format json --archived`, then Tectonic. Change the model in Settings or `.env`.
+- **Resume base:** `../resume/main.local.tex` if present, else `../resume/main.tex`; tailored files live in `data/tailored/`.
 
 ### API
 
@@ -124,6 +164,16 @@ npm test
 
 43 tests: scoring hard filters (including 4+ years, GEL salaries, Georgian titles, shortlist), word-boundary skill matching, Java vs JavaScript, company-age vs required years, preferred vs required years, Data Analyst ranking, European/LATAM location restrictions, Go stack mismatch, Georgian administrator filter, source parsers for jobs.ge / hr.ge / MyCV / MyJobs / HN, salary parsing, iGaming bonus, manual bypass, rank order, plus an API integration test that boots the server on a temp DB and exercises bootstrap, manual add, file, follow-up, **resume tailor + PDF**, region filter, export, settings, and reset.
 
+## Secrets and privacy
+
+- **Never committed:** `.env`, `job-bot/config.json`, `job-bot/data/`, `resume/main.local.tex`, `resume/main.pdf`, and tailored resumes.
+- **No keys in the repo.** The default path uses the local OpenCode CLI. Optional OpenAI/Gemini fallbacks read `OPENAI_API_KEY` / `GEMINI_API_KEY` from `.env` only.
+- **Local by default.** The server binds to `127.0.0.1`, uses a local SQLite file, and has no telemetry.
+- **Private repo.** This workspace contains personal job-search notes under `job-hunt/` and `archive/`; keep the GitHub repository private.
+- **Scrub check:** `git grep -n -E '(sk-|ghp_|github_pat_|AKIA|AIza|xox[baprs]-|BEGIN .*PRIVATE KEY)'` should return nothing.
+
+If you change a setting, prefer `.env` or the Settings page. `config.json` is optional and local-only.
+
 ## Guardrails
 
 - **No auto-submit.** It opens the posting in a new tab; you apply there. Upwork/LinkedIn automation gets accounts banned.
@@ -141,4 +191,4 @@ npm test
 
 ---
 
-Built for one person: the candidate. If it proves useful, the bot can be opened up; the data never should be.
+Built for one person. If it proves useful, the bot can be opened up; the data never should be.

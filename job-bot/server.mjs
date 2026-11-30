@@ -10,8 +10,8 @@ import { hash, isoNow } from './src/util.mjs';
 import * as store from './src/store.mjs';
 
 const PUBLIC = path.join(ROOT, 'public');
-const PORT = Number(process.env.PORT || 4317);
-const HOST = process.env.HOST || '127.0.0.1';
+const PORT = Number(process.env.PORT || process.env.JOBDESK_PORT || 4317);
+const HOST = process.env.HOST || process.env.JOBDESK_HOST || '127.0.0.1';
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',

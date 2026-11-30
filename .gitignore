@@ -1,7 +1,13 @@
 .DS_Store
 .env
+.env.*
+!.env.example
 **/node_modules/
 job-bot/data/
+job-bot/config.json
+job-bot/config.local.json
+resume/main.local.tex
+resume/main.pdf
 *.aux
 *.log
 *.out

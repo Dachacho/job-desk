@@ -22,21 +22,37 @@ export const SOURCE_META = [
 ];
 
 async function getJson(url, timeoutMs = 25000) {
-  const res = await fetch(url, {
-    headers: { 'user-agent': 'job-desk/2.0 (+personal job search)' },
-    signal: AbortSignal.timeout(timeoutMs),
-  });
-  if (!res.ok) throw new Error(`${res.status} ${url}`);
-  return res.json();
+  let last;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(url, {
+        headers: { 'user-agent': 'job-desk/2.0 (+personal job search)' },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (res.ok) return res.json();
+      last = new Error(`${res.status} ${url}`);
+      if (res.status < 500) break;
+    } catch (err) { last = err; }
+    await new Promise((r) => setTimeout(r, 350));
+  }
+  throw last;
 }
 
 async function getText(url, timeoutMs = 25000, ua = 'job-desk/2.0 (+personal job search)') {
-  const res = await fetch(url, {
-    headers: { 'user-agent': ua },
-    signal: AbortSignal.timeout(timeoutMs),
-  });
-  if (!res.ok) throw new Error(`${res.status} ${url}`);
-  return res.text();
+  let last;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(url, {
+        headers: { 'user-agent': ua },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (res.ok) return res.text();
+      last = new Error(`${res.status} ${url}`);
+      if (res.status < 500) break;
+    } catch (err) { last = err; }
+    await new Promise((r) => setTimeout(r, 350));
+  }
+  throw last;
 }
 
 const decodeXml = (s) =>
@@ -325,7 +341,10 @@ async function mycv() {
     'https://nxnest.mycv.ge/api/jobs?q=junior&pageSize=100',
     'https://nxnest.mycv.ge/api/jobs?q=intern&pageSize=100',
   ];
-  const pages = await Promise.all(urls.map((u) => getJson(u, 30000)));
+  const pages = (await Promise.allSettled(urls.map((u) => getJson(u, 30000))))
+    .filter((r) => r.status === 'fulfilled')
+    .map((r) => r.value);
+  if (!pages.length) throw new Error('MyCV API returned nothing');
   const items = pages.flatMap((p) => p.items || []);
   const filtered = items.filter((item) => {
     const title = String(item.title || '');

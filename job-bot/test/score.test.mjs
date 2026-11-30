@@ -76,6 +76,12 @@ test('GEL salaries are converted for the USD floor', () => {
   assert.equal(ev.belowFloor, false);
 });
 
+test('interns stay in the pool but not the shortlist', () => {
+  const ev = evaluate({ ...base, title: 'Software Engineer Intern' }, config);
+  assert.equal(ev.intern, true);
+  assert.equal(ev.shortlist, false);
+});
+
 test('Georgian developer titles are recognized', () => {
   const ev = evaluate({
     ...base,

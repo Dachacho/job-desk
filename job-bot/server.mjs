@@ -80,6 +80,8 @@ function bootstrap() {
     analytics: store.analytics(),
     followUps: store.dueFollowUps(),
     sources: SOURCE_META,
+    sourceRuns: store.getSourceRuns(),
+    lastFetch: settings.lastFetch || null,
     now: isoNow(),
   };
 }
@@ -159,14 +161,27 @@ async function api(req, res, url) {
 
   if (pathname === '/api/fetch' && req.method === 'POST') {
     const { jobs, reports } = await fetchAll(settings);
-    const ranked = scoreJobs(jobs, settings).map(toStored);
+    const scored = scoreJobs(jobs, settings);
+    const ranked = scored.map(toStored);
     const result = store.upsertJobs(ranked);
     store.reconcile(settings);
+    const lastFetch = {
+      at: isoNow(),
+      raw: jobs.length,
+      scored: scored.length,
+      curated: scored.filter((j) => j.curated).length,
+      shortlist: scored.filter((j) => j.shortlist).length,
+      internships: scored.filter((j) => j.intern).length,
+    };
+    store.saveSourceRuns(reports, SOURCE_META);
+    store.saveSettings({ lastFetch });
     return sendJson(res, 200, {
       ...result,
       fetched: jobs.length,
       eligible: ranked.length,
       reports,
+      lastFetch,
+      sourceRuns: store.getSourceRuns(),
       stats: store.stats(),
     });
   }

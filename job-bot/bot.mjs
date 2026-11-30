@@ -10,6 +10,7 @@
 import fs from 'node:fs/promises';
 import { fetchAll, SOURCE_META } from './src/sources.mjs';
 import { scoreJobs } from './src/score.mjs';
+import { isoNow } from './src/util.mjs';
 import * as store from './src/store.mjs';
 
 store.init();
@@ -27,7 +28,18 @@ async function cmdFetch() {
   const ranked = scoreJobs(jobs, settings).map(toStored);
   const result = store.upsertJobs(ranked);
   store.reconcile(settings);
-  console.log(`\nFetched ${jobs.length}. ${ranked.length} passed the filter. ${result.added} new.`);
+  store.saveSourceRuns(reports, SOURCE_META);
+  store.saveSettings({
+    lastFetch: {
+      at: isoNow(),
+      raw: jobs.length,
+      scored: ranked.length,
+      curated: ranked.filter((j) => j.curated).length,
+      shortlist: ranked.filter((j) => j.shortlist).length,
+      internships: ranked.filter((j) => j.intern).length,
+    },
+  });
+  console.log(`\nFetched ${jobs.length}. ${ranked.length} stored/scored. ${result.added} new.`);
   console.log('\nTop 10:');
   for (const j of ranked.slice(0, 10)) {
     console.log(`  [${String(j.score).padStart(3)}] ${j.title} — ${j.company || j.source}`);

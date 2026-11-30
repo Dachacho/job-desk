@@ -1,7 +1,7 @@
 import { clamp, daysAgo, detectLanguage, lower, parseSalary } from './util.mjs';
 
 const ENG_TITLE = /\b(engineer|developer|programmer|software|swe|sde|backend|back-end|frontend|front-end|full.?stack|platform|devops|sre|api|integration)\b|დეველოპერ|ინჟინერ|პროგრამისტ|ვებ|პროგრამულ|სისტემურ|მონაცემთ|ტესტერ|ადმინისტრატორ/i;
-const NON_ENG = /\b(counsel|lawyer|attorney|assistant|office|sales|marketing|recruit|customer|support|designer|accountant|analyst|manager|director|head of|vp|vice president|writer|editor|coordinator|specialist|consultant|technician|scientist|researcher|architect|qa|quality assurance|test engineer|implementation|solutions|forward deployed|partner engineer|advocate|security|hardware|electrical|mechanical|civil|chemical|field engineer)\b|გაყიდვ|ბუღალტერ|მარკეტინგ|დიზაინერ|ოპერატორ|მიმტან|მზარეულ|ექიმ|მასწავლებ|იურისტ|მენეჯერ|დირექტორ|კონსულტანტ|სპეციალისტ|ანალიტიკოს|მკვლევარ|არქიტექტორ|ტექნიკოს|სტაჟიორ|ინტერნ/i;
+const NON_ENG = /\b(counsel|lawyer|attorney|assistant|office|sales|marketing|recruit|customer|support|designer|accountant|analyst|manager|director|head of|vp|vice president|writer|editor|coordinator|specialist|consultant|technician|scientist|researcher|architect|qa|quality assurance|test engineer|implementation|solutions|forward deployed|partner engineer|advocate|security|hardware|electrical|mechanical|civil|chemical|field engineer)\b|გაყიდვ|ბუღალტერ|მარკეტინგ|დიზაინერ|ოპერატორ|მიმტან|მზარეულ|ექიმ|მასწავლებ|იურისტ|მენეჯერ|დირექტორ|კონსულტანტ|სპეციალისტ|ანალიტიკოს|მკვლევარ|არქიტექტორ|ტექნიკოს/i;
 const SENIOR = /\b(sr|senior|lead|principal|staff|head|director|vp|manager|architect)\b|უფროსი|ლიდი|მთავარი/i;
 const INTERN = /\b(intern|internship|trainee)\b|სტაჟიორ|ინტერნ/i;
 const RESTRICTED = /united states|usa|u\.s\.|canada|brazil|india|philippines|singapore|australia|japan|korea|china|latam|mexico|argentina|africa|nigeria|kenya|pakistan|bangladesh|indonesia|vietnam|thailand/i;
@@ -166,6 +166,7 @@ export function evaluate(job, config = {}, { manual = false } = {}) {
     isEng,
     isGeorgia,
     language,
+    intern,
     reqYears,
     partTime,
     contract,
@@ -188,7 +189,7 @@ export function evaluate(job, config = {}, { manual = false } = {}) {
 export function scoreJobs(jobs, config) {
   return jobs
     .map((job) => ({ ...job, ...evaluate(job, config) }))
-    .filter((job) => job.isEng || job.skills.length >= 3)
+    .filter((job) => job.isEng || job.intern || job.skills.length >= 3)
     .sort((a, b) => b.score - a.score || daysAgo(a.date) - daysAgo(b.date));
 }
 

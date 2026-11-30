@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS jobs (
   hidden INTEGER DEFAULT 0,
   curated INTEGER DEFAULT 0,
   shortlist INTEGER DEFAULT 0,
+  intern INTEGER DEFAULT 0,
   language TEXT DEFAULT 'en',
   status TEXT DEFAULT 'new',
   notes TEXT DEFAULT '',
@@ -59,6 +60,16 @@ CREATE TABLE IF NOT EXISTS events (
   type TEXT NOT NULL,
   meta TEXT DEFAULT '{}',
   created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS source_runs (
+  key TEXT PRIMARY KEY,
+  name TEXT,
+  region TEXT DEFAULT 'global',
+  count INTEGER DEFAULT 0,
+  ms INTEGER DEFAULT 0,
+  ok INTEGER DEFAULT 1,
+  error TEXT DEFAULT '',
+  fetched_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status);
 CREATE INDEX IF NOT EXISTS idx_jobs_score ON jobs(score DESC);
@@ -84,6 +95,7 @@ function rowToJob(row) {
     hidden: !!row.hidden,
     curated: !!row.curated,
     shortlist: !!row.shortlist,
+    intern: !!row.intern,
     language: row.language || 'en',
   };
 }
@@ -95,7 +107,7 @@ export function init() {
   db.exec(SCHEMA);
 
   const cols = new Set(db.prepare('PRAGMA table_info(jobs)').all().map((c) => c.name));
-  for (const [col, def] of [['is_part', 'INTEGER DEFAULT 0'], ['is_contract', 'INTEGER DEFAULT 0'], ['hidden', 'INTEGER DEFAULT 0'], ['curated', 'INTEGER DEFAULT 0'], ['shortlist', 'INTEGER DEFAULT 0'], ['language', "TEXT DEFAULT 'en'"], ['region', "TEXT DEFAULT 'global'"], ['tailored_tex', 'TEXT'], ['tailored_pdf', 'TEXT'], ['tailored_by', 'TEXT'], ['tailored_at', 'TEXT']]) {
+  for (const [col, def] of [['is_part', 'INTEGER DEFAULT 0'], ['is_contract', 'INTEGER DEFAULT 0'], ['hidden', 'INTEGER DEFAULT 0'], ['curated', 'INTEGER DEFAULT 0'], ['shortlist', 'INTEGER DEFAULT 0'], ['intern', 'INTEGER DEFAULT 0'], ['language', "TEXT DEFAULT 'en'"], ['region', "TEXT DEFAULT 'global'"], ['tailored_tex', 'TEXT'], ['tailored_pdf', 'TEXT'], ['tailored_by', 'TEXT'], ['tailored_at', 'TEXT']]) {
     if (!cols.has(col)) db.exec(`ALTER TABLE jobs ADD COLUMN ${col} ${def}`);
   }
 
@@ -133,9 +145,9 @@ export function upsertJobs(jobs) {
     INSERT INTO jobs (
       id, source, region, title, company, url, location, salary, job_type, tags, description, date,
       score, fit, eligibility, money, speed, breakdown, reasons, warnings, skills,
-      is_part, is_contract, curated, shortlist, language,
+      is_part, is_contract, curated, shortlist, intern, language,
       status, notes, created_at, updated_at, applied_at, follow_up_at, follow_up_count
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, NULL, NULL, 0)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, NULL, NULL, 0)
     ON CONFLICT(id) DO UPDATE SET
       source = excluded.source,
       region = excluded.region,
@@ -161,6 +173,7 @@ export function upsertJobs(jobs) {
       is_contract = excluded.is_contract,
       curated = excluded.curated,
       shortlist = excluded.shortlist,
+      intern = excluded.intern,
       language = excluded.language,
       hidden = 0,
       updated_at = excluded.updated_at
@@ -196,6 +209,7 @@ export function upsertJobs(jobs) {
       j.is_contract ? 1 : 0,
       j.curated ? 1 : 0,
       j.shortlist ? 1 : 0,
+      j.intern ? 1 : 0,
       j.language || detectLanguage(j.description),
       j.notes || '',
       now,
@@ -276,6 +290,28 @@ export function saveTailored(id, { tex, pdf, by }) {
   return getJob(id);
 }
 
+export function saveSourceRuns(reports = [], meta = []) {
+  const byKey = Object.fromEntries(meta.map((s) => [s.key, s]));
+  const now = isoNow();
+  const stmt = db.prepare(`
+    INSERT INTO source_runs (key, name, region, count, ms, ok, error, fetched_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(key) DO UPDATE SET
+      name = excluded.name, region = excluded.region, count = excluded.count,
+      ms = excluded.ms, ok = excluded.ok, error = excluded.error, fetched_at = excluded.fetched_at
+  `);
+  for (const r of reports) {
+    const m = byKey[r.key] || {};
+    stmt.run(r.key, r.name || m.name || r.key, m.region || 'global', r.count || 0, r.ms || 0, r.ok ? 1 : 0, r.error || '', now);
+  }
+  return getSourceRuns();
+}
+
+export function getSourceRuns() {
+  return db.prepare('SELECT * FROM source_runs ORDER BY region DESC, name ASC').all()
+    .map((r) => ({ ...r, ok: !!r.ok }));
+}
+
 export function getSettings() {
   return cachedSettings;
 }
@@ -291,7 +327,7 @@ export function reconcile(settings = cachedSettings) {
   const upd = db.prepare(`
     UPDATE jobs SET score = ?, fit = ?, eligibility = ?, money = ?, speed = ?,
       breakdown = ?, reasons = ?, warnings = ?, skills = ?, is_part = ?, is_contract = ?,
-      curated = ?, shortlist = ?, hidden = 0, updated_at = ? WHERE id = ?
+      curated = ?, shortlist = ?, intern = ?, hidden = 0, updated_at = ? WHERE id = ?
   `);
   for (const row of rows) {
     const job = rowToJob(row);
@@ -300,7 +336,7 @@ export function reconcile(settings = cachedSettings) {
       Math.round(ev.score), Math.round(ev.fit), Math.round(ev.eligibility), Math.round(ev.money), Math.round(ev.speed),
       JSON.stringify(ev.breakdown || {}), JSON.stringify(ev.reasons || []), JSON.stringify(ev.warnings || []),
       JSON.stringify(ev.skills || []), ev.partTime ? 1 : 0, ev.contract ? 1 : 0,
-      ev.curated ? 1 : 0, ev.shortlist ? 1 : 0, isoNow(), job.id,
+      ev.curated ? 1 : 0, ev.shortlist ? 1 : 0, ev.intern ? 1 : 0, isoNow(), job.id,
     );
   }
 }
@@ -333,6 +369,7 @@ export function stats() {
     new: counts.new || 0,
     curated: db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status = 'new' AND curated = 1 AND hidden = 0").get().n,
     shortlist: db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status = 'new' AND shortlist = 1 AND hidden = 0").get().n,
+    internships: db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status = 'new' AND intern = 1 AND hidden = 0").get().n,
     applied: counts.applied || 0,
     interview: counts.interview || 0,
     offer: counts.offer || 0,

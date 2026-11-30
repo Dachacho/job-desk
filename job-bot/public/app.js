@@ -95,6 +95,7 @@ function visibleJobs() {
   let queue = false;
   if (S.filter === 'queue') { list = list.filter((j) => j.status === 'new' && j.shortlist); queue = true; }
   else if (S.filter === 'fetched') list = list.filter((j) => j.status === 'new');
+  else if (S.filter === 'interns') list = list.filter((j) => j.status === 'new' && (j.intern || /\b(intern|interns|internship|trainee)\b|სტაჟიორ|ინტერნშიპ/i.test(j.title)));
   else if (S.filter === 'new') list = list.filter((j) => j.status === 'new');
   else if (S.filter === 'part') list = list.filter((j) => j.is_part || j.is_contract);
   else if (S.filter === 'fresh') list = list.filter((j) => daysAgo(j.date) <= 7);
@@ -142,7 +143,7 @@ function row(job) {
   <div class="row ${scoreClass(job.score)} ${S.selected === job.id ? 'sel' : ''}" data-job="${esc(job.id)}" role="button" tabindex="0">
     <div class="stamp" title="Fit score">${job.score}</div>
     <div class="row-main">
-      <div class="row-title">${job.region === 'georgia' ? '<span class="geo-tag">GE</span>' : ''}${esc(job.title)}</div>
+      <div class="row-title">${job.region === 'georgia' ? '<span class="geo-tag">GE</span>' : ''}${job.intern ? '<span class="intern-tag">INTERN</span>' : ''}${esc(job.title)}</div>
       <div class="row-company"><b>${esc(job.company || 'Undisclosed')}</b><span class="sep">/</span><span>${esc(job.source)}</span><span class="sep">/</span><span>${esc(job.location || 'Remote')}</span>${job.language && job.language !== 'en' ? `<span class="lang-tag">${esc(job.language)}</span>` : ''}</div>
       <div class="row-reasons">${reasons}${warnHtml}</div>
     </div>
@@ -170,7 +171,9 @@ function viewToday() {
     ? (list.length ? `${list.length} shortlisted / ${totalNew} fetched` : 'Shortlist clear.')
     : S.filter === 'fetched'
       ? `${list.length} fetched / ${shortlistNew} shortlisted`
-      : `${list.length} shown / ${curatedNew} curated`;
+      : S.filter === 'interns'
+        ? `${list.length} internships / ${stats.internships} tagged`
+        : `${list.length} shown / ${curatedNew} curated`;
   return `
   <header class="masthead">
     <div class="masthead-top">
@@ -208,7 +211,9 @@ function georgiaStrip() {
 
 function toolbar(count) {
   const chips = [
-    ['queue', 'Shortlist'], ['fetched', 'All fetched'], ['fresh', 'Fresh'], ['part', 'Part-time'],
+    ['queue', 'Shortlist'], ['fetched', 'All fetched'],
+    ...(S.data.stats.internships ? [['interns', `Internships ${S.data.stats.internships}`]] : []),
+    ['fresh', 'Fresh'], ['part', 'Part-time'],
     ...(S.data.stats.followUpsDue ? [['followups', `Follow-ups ${S.data.stats.followUpsDue}`]] : []),
     ['all', 'Desk'],
   ];
@@ -339,6 +344,56 @@ function viewInsights() {
     <div class="card-flat">
       <h3>Follow-ups due</h3>
       ${(S.data.followUps || []).map((j) => `<div class="mini" data-job="${esc(j.id)}"><h4>${esc(j.title)}</h4><p>${esc(j.company)} · filed ${relativeAge(j.applied_at)}</p></div>`).join('') || '<p class="hint">Nothing due. Good.</p>'}
+    </div>
+  </div>`;
+}
+
+function viewSources() {
+  const runs = new Map((S.data.sourceRuns || []).map((r) => [r.key, r]));
+  const last = S.data.lastFetch;
+  const when = last?.at ? new Date(last.at).toLocaleString() : 'never';
+  return `
+  <header class="masthead">
+    <div class="date">${fmtDate()}</div>
+    <div class="title-row"><h1>Sources</h1><span class="sub">What was fetched, and what can still slip.</span></div>
+    <div class="source-summary">
+      <div><b>${last?.raw ?? 0}</b><span>raw fetched</span></div>
+      <div><b>${last?.scored ?? 0}</b><span>stored / scored</span></div>
+      <div><b>${last?.curated ?? 0}</b><span>curated</span></div>
+      <div><b>${last?.shortlist ?? 0}</b><span>shortlisted</span></div>
+      <div><b>${last?.internships ?? 0}</b><span>internships</span></div>
+      <div><b>${when}</b><span>last fetch</span></div>
+    </div>
+  </header>
+  <div class="source-list">
+    ${S.data.sources.map((s) => {
+      const r = runs.get(s.key);
+      const status = !r ? 'not fetched' : r.ok ? 'healthy' : 'failed';
+      return `<div class="source-row">
+        <div><b>${esc(s.name)}</b><span class="source-region">${s.region === 'georgia' ? 'Georgia' : 'Global'}</span></div>
+        <div class="source-num">${r ? r.count : '—'}</div>
+        <div class="source-status ${r?.ok ? 'ok' : r ? 'bad' : ''}">${status}</div>
+        <div class="source-ms">${r ? `${r.ms}ms` : ''}</div>
+        <a href="${esc(s.home)}" target="_blank" rel="noopener">open ↗</a>
+      </div>`;
+    }).join('')}
+  </div>
+  <div class="source-note">
+    <h3>What can still be missed</h3>
+    <ul>
+      <li>LinkedIn is a saved-search link, not scraped.</li>
+      <li>jobs.ge only exposes its first page without a session; HR.ge is paginated 1–10.</li>
+      <li>Boards update at different times; a job posted after your fetch is not here until the next fetch.</li>
+      <li>Non-engineering listings (sales, nursing, etc.) are dropped before storage.</li>
+      <li>Anything you find manually can be added with <a href="#/add">Add a job</a>.</li>
+    </ul>
+    <div class="manual-links">
+      <a href="https://jobs.ge/en" target="_blank" rel="noopener">jobs.ge ↗</a>
+      <a href="https://hr.ge/en/search-posting" target="_blank" rel="noopener">hr.ge ↗</a>
+      <a href="https://myjobs.ge" target="_blank" rel="noopener">myjobs.ge ↗</a>
+      <a href="https://mycv.ge/en/jobs" target="_blank" rel="noopener">mycv.ge ↗</a>
+      <a href="https://www.linkedin.com/jobs/search/?keywords=software%20engineer&location=Georgia&f_TPR=r604800&f_E=2%2C3" target="_blank" rel="noopener">LinkedIn Georgia ↗</a>
+      <button class="btn primary sm" data-action="fetch">Fetch now</button>
     </div>
   </div>`;
 }
@@ -620,6 +675,7 @@ function paletteActions() {
     { label: 'Go to Pipeline', hint: '2', run: () => go('pipeline') },
     { label: 'Add a job', hint: '3', run: () => go('add') },
     { label: 'Go to Insights', hint: '4', run: () => go('insights') },
+    { label: 'Go to Sources', hint: '7', run: () => go('sources') },
     { label: 'Go to Settings', hint: '5', run: () => go('settings') },
     { label: 'Fetch jobs from all sources', hint: 'R', run: fetchJobs },
     { label: 'Start a focus run', hint: 'F', run: startFocus },
@@ -688,7 +744,7 @@ function openJob(id) {
 function route() {
   const hash = location.hash.replace(/^#\/?/, '') || 'today';
   const [view, id] = hash.split('/');
-  S.view = ['today', 'georgia', 'pipeline', 'add', 'insights', 'settings'].includes(view) ? view : 'today';
+  S.view = ['today', 'georgia', 'pipeline', 'add', 'insights', 'sources', 'settings'].includes(view) ? view : 'today';
   if (view === 'job' && id) {
     S.selected = decodeURIComponent(id);
     S.view = 'today';
@@ -708,6 +764,7 @@ function render() {
     : view === 'pipeline' ? viewPipeline()
     : view === 'add' ? viewAdd()
     : view === 'insights' ? viewInsights()
+    : view === 'sources' ? viewSources()
     : viewSettings();
   $('#view').innerHTML = html;
   renderCase();
@@ -883,6 +940,7 @@ document.addEventListener('keydown', (e) => {
   if (k === '2') go('pipeline');
   if (k === '3') go('add');
   if (k === '4') go('insights');
+  if (k === '7') go('sources');
   if (k === '5') go('settings');
 });
 

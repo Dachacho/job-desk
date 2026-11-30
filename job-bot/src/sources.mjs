@@ -11,7 +11,6 @@ export const SOURCE_META = [
   { key: 'remotive', name: 'Remotive', kind: 'api', home: 'https://remotive.com' },
   { key: 'jobicy', name: 'Jobicy', kind: 'api', home: 'https://jobicy.com' },
   { key: 'himalayas', name: 'Himalayas', kind: 'api', home: 'https://himalayas.app' },
-  { key: 'wwr', name: 'We Work Remotely', kind: 'rss', home: 'https://weworkremotely.com' },
   { key: 'larajobs', name: 'LaraJobs', kind: 'rss', home: 'https://larajobs.com' },
   { key: 'djinni', name: 'Djinni', kind: 'rss', home: 'https://djinni.co' },
   { key: 'arbeitnow', name: 'Arbeitnow', kind: 'api', home: 'https://arbeitnow.com' },
@@ -163,15 +162,6 @@ async function himalayas() {
     description: clean(j.description || j.excerpt),
     date: j.pubDate || '',
   }));
-}
-
-async function wwr() {
-  const urls = [
-    'https://weworkremotely.com/categories/remote-back-end-programming-jobs.rss',
-    'https://weworkremotely.com/categories/remote-full-stack-programming-jobs.rss',
-  ];
-  const texts = await Promise.all(urls.map((u) => getText(u)));
-  return texts.flatMap((t) => parseRss(t, 'WWR'));
 }
 
 async function larajobs() {
@@ -394,7 +384,7 @@ async function myjobs() {
 
 const FETCHERS = {
   mycv, jobsge, hrge, myjobs,
-  remoteok, remotive, jobicy, himalayas, wwr, larajobs,
+  remoteok, remotive, jobicy, himalayas, larajobs,
   djinni, arbeitnow, workingnomads, euremote, nodesk, jobspresso,
 };
 

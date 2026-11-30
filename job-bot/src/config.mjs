@@ -19,7 +19,6 @@ const DEFAULTS = {
   gelToUsd: 0.37,
   quota: 10,
   maxResults: 40,
-  draftCount: 12,
   opencodeModel: 'opencode-go/deepseek-v4.1-flash',
   sources: {
     mycv: true,
@@ -30,7 +29,6 @@ const DEFAULTS = {
     remotive: true,
     jobicy: true,
     himalayas: true,
-    wwr: true,
     larajobs: true,
     djinni: true,
     arbeitnow: true,

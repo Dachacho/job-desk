@@ -49,6 +49,38 @@ test('US work authorization requirements are rejected', () => {
   assert.ok(ev.warnings.includes('Work authorization restriction'));
 });
 
+test('4+ years required is rejected for a 2-year profile', () => {
+  const ev = evaluate({ ...base, description: `${base.description} 4+ years of experience.` }, { minSalary: 1500, maxRequiredYears: 3 });
+  assert.equal(ev.eligible, false);
+  assert.ok(ev.warnings.some((w) => /4\+ years/.test(w)));
+});
+
+test('3 years is allowed but flagged', () => {
+  const ev = evaluate({ ...base, description: `${base.description} 3+ years of experience.` }, { minSalary: 1500, maxRequiredYears: 3 });
+  assert.equal(ev.eligible, true);
+  assert.ok(ev.warnings.includes('3 years asked'));
+});
+
+test('GEL salaries are converted for the USD floor', () => {
+  const ev = evaluate({ ...base, salary: '3000–5000 GEL/mo' }, { minSalary: 1500, gelToUsd: 0.37 });
+  assert.ok(ev.salaryInfo.maxMonthly > 1500);
+  assert.equal(ev.salaryInfo.currency, 'GEL');
+  assert.equal(ev.belowFloor, false);
+});
+
+test('Georgian developer titles are recognized', () => {
+  const ev = evaluate({
+    ...base,
+    title: 'Backend დეველოპერი',
+    company: 'Example',
+    location: 'Tbilisi, Georgia',
+    region: 'georgia',
+    description: 'Node.js TypeScript SQL PostgreSQL 2+ years. Georgian and English.',
+  }, { minSalary: 1500, maxRequiredYears: 3 });
+  assert.equal(ev.eligible, true);
+  assert.ok(ev.isGeorgia);
+});
+
 test('salary below the floor is rejected', () => {
   const ev = evaluate({ ...base, salary: '$800/month' }, config);
   assert.equal(ev.eligible, false);

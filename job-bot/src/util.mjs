@@ -55,9 +55,10 @@ export const execFileAsync = (cmd, args, opts = {}) =>
     });
   });
 
-export function parseSalary(text) {
+export function parseSalary(text, gelRate = 0.37) {
   const raw = String(text ?? '').trim();
   if (!raw) return null;
+  const isGel = /gel|₾|ლარი|\blari\b/i.test(raw);
   const s = raw.toLowerCase().replace(/,/g, '').replace(/–|—/g, '-');
   const nums = [...s.matchAll(/(\d+(?:\.\d+)?)\s*(k|m)?/g)]
     .map((m) => ({ n: Number(m[1]) * (m[2] === 'k' ? 1000 : m[2] === 'm' ? 1_000_000 : 1), suffix: m[2] || '' }))
@@ -88,7 +89,12 @@ export function parseSalary(text) {
     max /= 12;
   }
 
-  return { raw, minMonthly: Math.round(min), maxMonthly: Math.round(max) };
+  if (isGel) {
+    min *= gelRate;
+    max *= gelRate;
+  }
+
+  return { raw, minMonthly: Math.round(min), maxMonthly: Math.round(max), currency: isGel ? 'GEL' : 'USD' };
 }
 
 export const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));

@@ -12,6 +12,7 @@ const SCHEMA = `
 CREATE TABLE IF NOT EXISTS jobs (
   id TEXT PRIMARY KEY,
   source TEXT,
+  region TEXT DEFAULT 'global',
   title TEXT NOT NULL,
   company TEXT DEFAULT '',
   url TEXT DEFAULT '',
@@ -37,6 +38,10 @@ CREATE TABLE IF NOT EXISTS jobs (
   proposal TEXT DEFAULT '',
   drafted_by TEXT DEFAULT '',
   notes TEXT DEFAULT '',
+  tailored_tex TEXT,
+  tailored_pdf TEXT,
+  tailored_by TEXT,
+  tailored_at TEXT,
   created_at TEXT,
   updated_at TEXT,
   applied_at TEXT,
@@ -85,7 +90,7 @@ export function init() {
   db.exec(SCHEMA);
 
   const cols = new Set(db.prepare('PRAGMA table_info(jobs)').all().map((c) => c.name));
-  for (const [col, def] of [['is_part', 'INTEGER DEFAULT 0'], ['is_contract', 'INTEGER DEFAULT 0'], ['hidden', 'INTEGER DEFAULT 0']]) {
+  for (const [col, def] of [['is_part', 'INTEGER DEFAULT 0'], ['is_contract', 'INTEGER DEFAULT 0'], ['hidden', 'INTEGER DEFAULT 0'], ['region', "TEXT DEFAULT 'global'"], ['tailored_tex', 'TEXT'], ['tailored_pdf', 'TEXT'], ['tailored_by', 'TEXT'], ['tailored_at', 'TEXT']]) {
     if (!cols.has(col)) db.exec(`ALTER TABLE jobs ADD COLUMN ${col} ${def}`);
   }
 
@@ -121,13 +126,14 @@ export function upsertJobs(jobs) {
   const now = isoNow();
   const stmt = db.prepare(`
     INSERT INTO jobs (
-      id, source, title, company, url, location, salary, job_type, tags, description, date,
+      id, source, region, title, company, url, location, salary, job_type, tags, description, date,
       score, fit, eligibility, money, speed, breakdown, reasons, warnings, skills,
       is_part, is_contract,
       status, proposal, drafted_by, notes, created_at, updated_at, applied_at, follow_up_at, follow_up_count
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?, ?, NULL, NULL, 0)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?, ?, NULL, NULL, 0)
     ON CONFLICT(id) DO UPDATE SET
       source = excluded.source,
+      region = excluded.region,
       title = excluded.title,
       company = excluded.company,
       url = excluded.url,
@@ -159,6 +165,7 @@ export function upsertJobs(jobs) {
     stmt.run(
       j.id,
       j.source || 'Unknown',
+      j.region || 'global',
       j.title || 'Untitled',
       j.company || '',
       j.url || '',
@@ -189,7 +196,7 @@ export function upsertJobs(jobs) {
   return { added, total: jobs.length };
 }
 
-export function listJobs({ status, q, source, sort = 'score', limit = 500, includeHidden = false } = {}) {
+export function listJobs({ status, q, source, region, sort = 'score', limit = 500, includeHidden = false } = {}) {
   const where = includeHidden ? [] : ['hidden = 0'];
   const args = [];
   if (status && status !== 'all') {
@@ -197,6 +204,7 @@ export function listJobs({ status, q, source, sort = 'score', limit = 500, inclu
     else { where.push('status = ?'); args.push(status); }
   }
   if (source) { where.push('source = ?'); args.push(source); }
+  if (region) { where.push('region = ?'); args.push(region); }
   if (q) {
     where.push('(lower(title) LIKE ? OR lower(company) LIKE ? OR lower(description) LIKE ?)');
     const term = `%${String(q).toLowerCase()}%`;
@@ -251,6 +259,14 @@ export function updateJob(id, patch) {
 export function addEvent(jobId, type, meta = {}) {
   db.prepare('INSERT INTO events (job_id, type, meta, created_at) VALUES (?, ?, ?, ?)')
     .run(jobId, type, JSON.stringify(meta), isoNow());
+}
+
+export function saveTailored(id, { tex, pdf, by }) {
+  db.prepare(`
+    UPDATE jobs SET tailored_tex = ?, tailored_pdf = ?, tailored_by = ?, tailored_at = ?, updated_at = ?
+    WHERE id = ?
+  `).run(tex, pdf, by, isoNow(), isoNow(), id);
+  return getJob(id);
 }
 
 export function getSettings() {

@@ -1,7 +1,13 @@
 import { clean, hash } from './util.mjs';
 
+const BROWSER_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125 Safari/537.36';
+
 export const SOURCE_META = [
-  { key: 'remoteok', name: 'RemoteOK', kind: 'api', home: 'https://remoteok.com' },
+  { key: 'mycv', name: 'MyCV.ge (HR.ge + Jobs.ge)', kind: 'api', region: 'georgia', home: 'https://mycv.ge' },
+  { key: 'jobsge', name: 'Jobs.ge', kind: 'html', region: 'georgia', home: 'https://jobs.ge' },
+  { key: 'hrge', name: 'HR.ge', kind: 'html', region: 'georgia', home: 'https://hr.ge' },
+  { key: 'myjobs', name: 'MyJobs.ge', kind: 'api', region: 'georgia', home: 'https://myjobs.ge' },
+  { key: 'remoteok', name: 'RemoteOK', kind: 'api', region: 'global', home: 'https://remoteok.com' },
   { key: 'remotive', name: 'Remotive', kind: 'api', home: 'https://remotive.com' },
   { key: 'jobicy', name: 'Jobicy', kind: 'api', home: 'https://jobicy.com' },
   { key: 'himalayas', name: 'Himalayas', kind: 'api', home: 'https://himalayas.app' },
@@ -24,9 +30,9 @@ async function getJson(url, timeoutMs = 25000) {
   return res.json();
 }
 
-async function getText(url, timeoutMs = 25000) {
+async function getText(url, timeoutMs = 25000, ua = 'job-desk/2.0 (+personal job search)') {
   const res = await fetch(url, {
-    headers: { 'user-agent': 'job-desk/2.0 (+personal job search)' },
+    headers: { 'user-agent': ua },
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) throw new Error(`${res.status} ${url}`);
@@ -224,7 +230,170 @@ async function jobspresso() {
   return parseRss(await getText('https://jobspresso.co/feed/'), 'Jobspresso');
 }
 
+const SOFTWARE_TITLE = /\b(developer|engineer|programmer|software|backend|back-end|frontend|front-end|full.?stack|devops|sre|qa|tester|test automation|data engineer|data analyst|business intelligence|bi developer|python|javascript|typescript|node|react|php|laravel|java|unity|unreal|system administrator|sysadmin|database|sql|it support|erp)\b|\bIT\b|დეველოპერ|ინჟინერ|პროგრამისტ|ვებ|პროგრამულ|სისტემურ|მონაცემთ|ტესტერ|ადმინისტრატორ|ბაზის/i;
+const NON_SOFTWARE = /\b(mechanical|electrical|civil|construction|hvac|welder|technician|sales|marketing|accountant|recruiter|teacher|driver|cook|waiter|nurse|doctor|design engineer|structural|logistics|pos terminal|service technician|field engineer|hardware|support)\b|ოპერატორ|მიმტან|მზარეულ|ბუღალტერ|გაყიდვ|მარკეტინგ|მენეჯერ|დირექტორ|მექანიკ|ელექტრ|მშენებ|ტექნიკოს|ლოგისტ|ფასად|პრისეილ|იტ პროდუქტ/i;
+
+export function parseJobsGeHtml(html) {
+  const rows = [...String(html).matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map((m) => m[1]);
+  const out = [];
+  for (const row of rows) {
+    const link = row.match(/href="(\/en\/\?view=jobs&id=(\d+))"[^>]*>([\s\S]*?)<\/a>/i);
+    if (!link) continue;
+    const title = clean(link[3]);
+    if (!title || title.length < 2 || title.length > 160) continue;
+    const companies = [...row.matchAll(/href="\/en\/\?view=client&client=[^"]+"[^>]*>([\s\S]*?)<\/a>/gi)]
+      .map((m) => clean(m[1]))
+      .filter((c) => c && !/^[\s\S]{0,2}$/.test(c));
+    const company = companies[0] || '';
+    out.push({
+      id: `jobsge-${link[2]}`,
+      source: 'Jobs.ge',
+      region: 'georgia',
+      title,
+      company,
+      url: `https://jobs.ge${link[1]}`,
+      location: 'Tbilisi, Georgia',
+      salary: '',
+      job_type: '',
+      tags: ['Georgia'],
+      description: `${title}${company ? ` at ${company}` : ''}. Local Georgian listing — open the original post for the full description.`,
+      date: new Date().toISOString(),
+    });
+  }
+  return [...new Map(out.map((j) => [j.id, j])).values()].slice(0, 120);
+}
+
+export function parseHrGeHtml(html) {
+  const tiles = String(html).split('class="tile ng-star-inserted"').slice(1);
+  const out = [];
+  for (const tile of tiles) {
+    const link = tile.match(/href="(\/en\/announcement\/(\d+)\/[^"]+)"/);
+    if (!link) continue;
+    const grab = (cls) => {
+      const m = tile.match(new RegExp(`class="${cls}[^"]*"[^>]*>([\\s\\S]*?)<\\/span>`, 'i'));
+      return m ? clean(m[1]) : '';
+    };
+    const title = grab('tile__title-underline') || grab('tile__title-text');
+    if (!title || title.length > 160) continue;
+    const company = grab('tile__company-underline');
+    const location = grab('tile__location-name') || 'Tbilisi';
+    out.push({
+      id: `hrge-${link[2]}`,
+      source: 'HR.ge',
+      region: 'georgia',
+      title,
+      company,
+      url: `https://hr.ge${link[1]}`,
+      location: `${location}, Georgia`,
+      salary: '',
+      job_type: '',
+      tags: ['Georgia'],
+      description: `${title}${company ? ` at ${company}` : ''}. Local Georgian listing — open the original post for the full description.`,
+      date: new Date().toISOString(),
+    });
+  }
+  return [...new Map(out.map((j) => [j.id, j])).values()].slice(0, 120);
+}
+
+export function normalizeMycvItem(item) {
+  const locs = Array.isArray(item.locations) ? item.locations.filter(Boolean).join(', ') : '';
+  const mode = String(item.workMode || '').toLowerCase();
+  const location = mode === 'remote'
+    ? `Remote (Georgia${locs ? ` / ${locs}` : ''})`
+    : mode === 'hybrid'
+      ? `Hybrid — ${locs || 'Tbilisi'}, Georgia`
+      : `${locs || 'Tbilisi'}, Georgia`;
+  const salary = item.salaryFrom || item.salaryTo
+    ? `${item.salaryFrom ?? ''}${item.salaryFrom && item.salaryTo ? '–' : ''}${item.salaryTo ?? ''} GEL/mo`
+    : '';
+  const source = String(item.source || '').toLowerCase() === 'jobs.ge' ? 'Jobs.ge' : 'HR.ge';
+  return {
+    id: `mycv-${item.id}`,
+    source,
+    region: 'georgia',
+    title: item.title || 'Untitled role',
+    company: item.company || '',
+    url: item.sourceUrl || 'https://mycv.ge',
+    location,
+    salary,
+    job_type: mode,
+    tags: [...(item.categories || []), ...(mode ? [mode] : []), 'Georgia'],
+    description: item.excerpt || `${item.title || ''}${item.company ? ` at ${item.company}` : ''}.`,
+    date: item.publishedAt || new Date().toISOString(),
+  };
+}
+
+async function mycv() {
+  const urls = [
+    'https://nxnest.mycv.ge/api/jobs?category=it&pageSize=100',
+    'https://nxnest.mycv.ge/api/jobs?category=technical&pageSize=100',
+    'https://nxnest.mycv.ge/api/jobs?q=developer&pageSize=100',
+    'https://nxnest.mycv.ge/api/jobs?q=engineer&pageSize=100',
+    'https://nxnest.mycv.ge/api/jobs?q=programmer&pageSize=100',
+    'https://nxnest.mycv.ge/api/jobs?q=software&pageSize=100',
+    'https://nxnest.mycv.ge/api/jobs?q=junior&pageSize=100',
+    'https://nxnest.mycv.ge/api/jobs?q=intern&pageSize=100',
+  ];
+  const pages = await Promise.all(urls.map((u) => getJson(u, 30000)));
+  const items = pages.flatMap((p) => p.items || []);
+  const filtered = items.filter((item) => {
+    const title = String(item.title || '');
+    return item.active !== false
+      && SOFTWARE_TITLE.test(title)
+      && !NON_SOFTWARE.test(title);
+  });
+  return [...new Map(filtered.map((item) => [item.id, normalizeMycvItem(item)])).values()].slice(0, 200);
+}
+
+async function jobsge() {
+  return parseJobsGeHtml(await getText('https://jobs.ge/en', 30000, BROWSER_UA))
+    .filter((j) => SOFTWARE_TITLE.test(j.title) && !NON_SOFTWARE.test(j.title));
+}
+
+async function hrge() {
+  const pages = await Promise.all([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((pg) =>
+    getText(`https://hr.ge/en/search-posting?pg=${pg}`, 30000, BROWSER_UA)));
+  return pages
+    .flatMap((html) => parseHrGeHtml(html))
+    .filter((j) => SOFTWARE_TITLE.test(j.title) && !NON_SOFTWARE.test(j.title));
+}
+
+export function normalizeMyjobsItem(item) {
+  const mode = String(item.job_type || '').toLowerCase();
+  const city = item.company?.legal_city_title || 'Tbilisi';
+  const location = mode === 'remote'
+    ? `Remote (Georgia / ${city})`
+    : mode === 'hybrid'
+      ? `Hybrid — ${city}, Georgia`
+      : `${city}, Georgia`;
+  const salary = (item.show_salary && (item.salary_from || item.salary_to))
+    ? `${item.salary_from ?? ''}${item.salary_from && item.salary_to ? '–' : ''}${item.salary_to ?? ''} GEL/mo`
+    : '';
+  return {
+    id: `myjobs-${item.id}`,
+    source: 'MyJobs.ge',
+    region: 'georgia',
+    title: item.title || 'Untitled role',
+    company: item.company?.brand_name || item.recruiter_company_name || '',
+    url: `https://myjobs.ge/vacancy/${item.id}`,
+    location,
+    salary,
+    job_type: mode,
+    tags: [item.category?.title, mode, 'Georgia'].filter(Boolean),
+    description: clean(item.description || `${item.title || ''}`),
+    date: item.created_at || new Date().toISOString(),
+  };
+}
+
+async function myjobs() {
+  const data = await getJson('https://api.myjobs.ge/api/en/public/vacancies?categories[]=726&page=1', 30000);
+  return (data.data || [])
+    .map(normalizeMyjobsItem)
+    .filter((j) => SOFTWARE_TITLE.test(j.title) && !NON_SOFTWARE.test(j.title));
+}
+
 const FETCHERS = {
+  mycv, jobsge, hrge, myjobs,
   remoteok, remotive, jobicy, himalayas, wwr, larajobs,
   djinni, arbeitnow, workingnomads, euremote, nodesk, jobspresso,
 };
@@ -246,5 +415,5 @@ export async function fetchAll(config) {
     if (r.status === 'fulfilled') jobs.push(...r.value);
     else reports.push({ key: enabled[i].key, name: enabled[i].name, count: 0, ok: false, error: String(r.reason?.message || r.reason) });
   }
-  return { jobs, reports };
+  return { jobs: jobs.map((j) => ({ ...j, region: j.region || 'global' })), reports };
 }

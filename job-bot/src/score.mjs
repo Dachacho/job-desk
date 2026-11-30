@@ -1,12 +1,26 @@
 import { clamp, daysAgo, lower, parseSalary } from './util.mjs';
 
-const ENG_TITLE = /\b(engineer|developer|programmer|software|swe|sde|backend|back-end|frontend|front-end|full.?stack|platform|devops|sre|api|integration)\b/i;
-const NON_ENG = /\b(counsel|lawyer|attorney|assistant|office|sales|marketing|recruit|customer|support|designer|accountant|analyst|manager|director|head of|vp|vice president|writer|editor|coordinator|specialist|consultant|technician|scientist|researcher|architect|qa|quality assurance|test engineer|implementation|solutions|forward deployed|partner engineer|advocate|security|hardware|electrical|mechanical|civil|chemical|field engineer)\b/i;
-const SENIOR = /\b(sr|senior|lead|principal|staff|head|director|vp|manager|architect)\b/i;
-const INTERN = /\b(intern|internship|trainee)\b/i;
-const YEARS_BAD = /\b(5|6|7|8|9|10)\+?\s*(years|yrs)\b/i;
+const ENG_TITLE = /\b(engineer|developer|programmer|software|swe|sde|backend|back-end|frontend|front-end|full.?stack|platform|devops|sre|api|integration)\b|დეველოპერ|ინჟინერ|პროგრამისტ|ვებ|პროგრამულ|სისტემურ|მონაცემთ|ტესტერ|ადმინისტრატორ/i;
+const NON_ENG = /\b(counsel|lawyer|attorney|assistant|office|sales|marketing|recruit|customer|support|designer|accountant|analyst|manager|director|head of|vp|vice president|writer|editor|coordinator|specialist|consultant|technician|scientist|researcher|architect|qa|quality assurance|test engineer|implementation|solutions|forward deployed|partner engineer|advocate|security|hardware|electrical|mechanical|civil|chemical|field engineer)\b|გაყიდვ|ბუღალტერ|მარკეტინგ|დიზაინერ|ოპერატორ|მიმტან|მზარეულ|ექიმ|მასწავლებ|იურისტ|მენეჯერ|დირექტორ|კონსულტანტ|სპეციალისტ|ანალიტიკოს|მკვლევარ|არქიტექტორ|ტექნიკოს|სტაჟიორ|ინტერნ/i;
+const SENIOR = /\b(sr|senior|lead|principal|staff|head|director|vp|manager|architect)\b|უფროსი|ლიდი|მთავარი/i;
+const INTERN = /\b(intern|internship|trainee)\b|სტაჟიორ|ინტერნ/i;
 const RESTRICTED = /united states|usa|u\.s\.|canada|brazil|india|philippines|singapore|australia|japan|korea|china|latam|mexico|argentina|africa|nigeria|kenya|pakistan|bangladesh|indonesia|vietnam|thailand/i;
 const WIDE = /worldwide|anywhere|global|europe|emea|\beu\b|united kingdom|\buk\b|germany|netherlands|spain|poland|portugal|cyprus|malta|armenia|azerbaijan|turkey|georgia|tbilisi|caucasus|eastern europe|\bcet\b|gmt\+[2-6]/i;
+
+function requiredYears(hay) {
+  let max = null;
+  const patterns = [
+    /(\d{1,2})\s*\+?\s*(?:years?|yrs?)\b/gi,
+    /(\d{1,2})\s*\+?\s*(?:წელი|წლის|წლიანი)/gi,
+  ];
+  for (const re of patterns) {
+    for (const m of hay.matchAll(re)) {
+      const n = Number(m[1]);
+      if (n > 0 && (max == null || n > max)) max = n;
+    }
+  }
+  return max;
+}
 
 const SKILLS = [
   ['typescript', 'TypeScript'], ['node', 'Node'], ['php', 'PHP'], ['laravel', 'Laravel'],
@@ -20,20 +34,23 @@ const SKILLS = [
 const ROLE_STRONG = /backend|back-end|full.?stack|platform|api|integration|founding|product engineer|software engineer/i;
 const ROLE_MED = /frontend|front-end|devops|data engineer|ai engineer|ml engineer|site reliability|sre/i;
 
-export function salaryInfo(job) {
-  return parseSalary(job.salary);
+export function salaryInfo(job, config = {}) {
+  return parseSalary(job.salary, config.gelToUsd ?? 0.37);
 }
 
 export function evaluate(job, config = {}, { manual = false } = {}) {
   const title = lower(job.title);
   const hay = `${job.title} ${job.company} ${job.job_type || ''} ${(job.tags || []).join(' ')} ${job.description || ''}`.toLowerCase();
   const loc = lower(job.location);
-  const salary = parseSalary(job.salary);
+  const salary = parseSalary(job.salary, config.gelToUsd ?? 0.37);
+  const isGeorgia = job.region === 'georgia' || /tbilisi|georgia/i.test(loc);
 
   const isEng = ENG_TITLE.test(title) && !NON_ENG.test(title);
   const senior = SENIOR.test(title);
   const intern = INTERN.test(title);
-  const yearsBad = YEARS_BAD.test(hay);
+  const reqYears = requiredYears(hay);
+  const maxYears = config.maxRequiredYears ?? 3;
+  const yearsBad = reqYears != null && reqYears > maxYears;
   const authBad = /\b(must be (a )?us citizen|authorized to work in the us|us work authorization|must reside in the us|us-based only|only considering us-based|security clearance)\b/i.test(hay);
   const restricted = RESTRICTED.test(loc) || (
     /\b(india|usa|u\.s\.|canada|brazil|australia|japan|korea|china|singapore|philippines)\b/i.test(title) &&
@@ -58,11 +75,11 @@ export function evaluate(job, config = {}, { manual = false } = {}) {
 
   const rolePoints = ROLE_STRONG.test(title) ? 14 : ROLE_MED.test(title) ? 9 : isEng ? 5 : 0;
   const skillPoints = Math.min(skillHits.length * 2, 16);
-  const seniority = /\b(junior|mid|entry|associate|2\+? years|3\+? years)\b/i.test(hay) ? 4 : senior ? 0 : 2;
+  const seniority = senior ? 0 : reqYears != null ? (reqYears <= 2 ? 4 : reqYears === 3 ? 2 : 0) : 2;
   const stackMismatch = /\b(ruby|golang|rust|kotlin|swift|scala|elixir|android|ios)\b/i.test(title);
   const fit = clamp(rolePoints + skillPoints + domain.points + seniority - (stackMismatch ? 8 : 0), 0, 40);
 
-  const locPoints = restricted && !wide ? 0 : /worldwide|anywhere|global/i.test(loc) ? 15 : /europe|emea|\beu\b|united kingdom|\buk\b|\bcet\b|gmt\+[2-6]/i.test(loc) ? 14 : /remote/i.test(loc) ? 12 : hybrid && /tbilisi/i.test(loc) ? 12 : 6;
+  const locPoints = restricted && !wide ? 0 : /worldwide|anywhere|global/i.test(loc) ? 15 : /europe|emea|\beu\b|united kingdom|\buk\b|\bcet\b|gmt\+[2-6]/i.test(loc) ? 14 : /tbilisi|georgia/i.test(loc) ? 12 : /remote/i.test(loc) ? 12 : hybrid && /tbilisi/i.test(loc) ? 12 : 6;
   const tzPoints = /europe|emea|\beu\b|united kingdom|\buk\b|\bcet\b|gmt\+[2-6]|remote|worldwide/i.test(loc) ? 5 : 3;
   const langPoints = /english/i.test(hay) ? 5 : 4;
   const eligibility = clamp(locPoints + tzPoints + langPoints, 0, 25);
@@ -86,7 +103,8 @@ export function evaluate(job, config = {}, { manual = false } = {}) {
   const warnings = [];
   if (belowFloor) warnings.push(`Salary below $${(config.minSalary || 1500).toLocaleString()}/mo floor`);
   if (senior) warnings.push('Senior title');
-  if (yearsBad) warnings.push('5+ years required');
+  if (yearsBad) warnings.push(`${reqYears}+ years required`);
+  else if (reqYears === 3) warnings.push('3 years asked');
   if (locationBad) warnings.push('Location restriction');
   if (authBad) warnings.push('Work authorization restriction');
   if (!salary) warnings.push('No salary listed');
@@ -98,6 +116,7 @@ export function evaluate(job, config = {}, { manual = false } = {}) {
   if (skillHits.length) reasons.push(skillHits.slice(0, 4).map((x) => x[1]).join(' · '));
   if (partTime) reasons.push('Part-time / contract');
   if (/worldwide|anywhere|global/i.test(loc)) reasons.push('Worldwide');
+  else if (/tbilisi|georgia/i.test(loc)) reasons.push('Tbilisi / Georgia');
   else if (/europe|emea|\beu\b|uk|germany|netherlands|spain|poland|portugal|cyprus|malta/i.test(loc)) reasons.push('EU / EMEA');
   else if (/remote/i.test(loc)) reasons.push('Remote');
   if (domain.label) reasons.push(domain.label);
@@ -105,7 +124,7 @@ export function evaluate(job, config = {}, { manual = false } = {}) {
   if (salary) reasons.push(`~$${Math.round(salary.maxMonthly / 100) / 10}k/mo`);
 
   const hardFail = !manual && (!isEng || senior || intern || yearsBad || locationBad || authBad || belowFloor);
-  const softFail = !skillHits.length && !manual;
+  const softFail = !skillHits.length && !manual && job.region !== 'georgia';
 
   return {
     score,
@@ -130,6 +149,8 @@ export function evaluate(job, config = {}, { manual = false } = {}) {
       speed: [{ label: 'Freshness', points: fresh, max: 7 }, { label: 'Flexibility', points: partTime ? 5 : 0, max: 5 }, { label: 'Transparency', points: salary ? 3 : 0, max: 3 }],
     },
     isEng,
+    isGeorgia,
+    reqYears,
     partTime,
     contract,
     stackMismatch,

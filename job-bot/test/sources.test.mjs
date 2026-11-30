@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseJobsGeHtml, parseHrGeHtml, normalizeMycvItem, normalizeMyjobsItem } from '../src/sources.mjs';
+import { parseJobsGeHtml, parseHrGeHtml, normalizeMycvItem, normalizeMyjobsItem, parseHnComment } from '../src/sources.mjs';
 
 test('jobs.ge rows parse title, company, and URL', () => {
   const html = `<table><tr>
@@ -69,4 +69,17 @@ test('myjobs items keep the Georgian region and GEL salary', () => {
   assert.equal(job.source, 'MyJobs.ge');
   assert.match(job.salary, /2500–3500 GEL/);
   assert.match(job.location, /Remote/);
+});
+
+test('HN hiring comments parse into a job', () => {
+  const job = parseHnComment({
+    id: 99,
+    created_at: '2026-11-30T00:00:00Z',
+    text: 'Acme | Backend Engineer | Remote (EU) | TypeScript, Postgres | https://acme.test',
+  });
+  assert.equal(job.source, 'HN Who is Hiring');
+  assert.equal(job.company, 'Acme');
+  assert.match(job.title, /Backend Engineer/);
+  assert.match(job.location, /Remote/);
+  assert.match(job.url, /item\?id=99/);
 });

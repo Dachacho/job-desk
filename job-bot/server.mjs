@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT, ensureDataDir } from './src/config.mjs';
 import { fetchAll, SOURCE_META } from './src/sources.mjs';
-import { evaluate, rankJobs } from './src/score.mjs';
+import { evaluate, scoreJobs } from './src/score.mjs';
 import { tailorAndCompile } from './src/resume.mjs';
 import { hash, isoNow } from './src/util.mjs';
 import * as store from './src/store.mjs';
@@ -159,7 +159,7 @@ async function api(req, res, url) {
 
   if (pathname === '/api/fetch' && req.method === 'POST') {
     const { jobs, reports } = await fetchAll(settings);
-    const ranked = rankJobs(jobs, settings).map(toStored);
+    const ranked = scoreJobs(jobs, settings).map(toStored);
     const result = store.upsertJobs(ranked);
     store.reconcile(settings);
     return sendJson(res, 200, {

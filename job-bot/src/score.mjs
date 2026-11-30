@@ -163,13 +163,18 @@ export function evaluate(job, config = {}, { manual = false } = {}) {
     reasons,
     warnings,
     eligible: !hardFail && !softFail,
+    curated: !hardFail && !softFail,
     manual,
   };
 }
 
-export function rankJobs(jobs, config) {
+export function scoreJobs(jobs, config) {
   return jobs
     .map((job) => ({ ...job, ...evaluate(job, config) }))
-    .filter((job) => job.eligible)
+    .filter((job) => job.isEng || job.skills.length >= 3)
     .sort((a, b) => b.score - a.score || daysAgo(a.date) - daysAgo(b.date));
+}
+
+export function rankJobs(jobs, config) {
+  return scoreJobs(jobs, config).filter((job) => job.curated);
 }

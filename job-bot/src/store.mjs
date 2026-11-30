@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { DB_FILE, DATA_DIR, ensureDataDir, loadConfig } from './config.mjs';
-import { addDays, dayKey, isoNow } from './util.mjs';
+import { addDays, dayKey, detectLanguage, isoNow } from './util.mjs';
 import { evaluate } from './score.mjs';
 
 let db;
@@ -34,6 +34,8 @@ CREATE TABLE IF NOT EXISTS jobs (
   is_part INTEGER DEFAULT 0,
   is_contract INTEGER DEFAULT 0,
   hidden INTEGER DEFAULT 0,
+  curated INTEGER DEFAULT 0,
+  language TEXT DEFAULT 'en',
   status TEXT DEFAULT 'new',
   notes TEXT DEFAULT '',
   tailored_tex TEXT,
@@ -79,6 +81,8 @@ function rowToJob(row) {
     is_part: !!row.is_part,
     is_contract: !!row.is_contract,
     hidden: !!row.hidden,
+    curated: !!row.curated,
+    language: row.language || 'en',
   };
 }
 
@@ -89,7 +93,7 @@ export function init() {
   db.exec(SCHEMA);
 
   const cols = new Set(db.prepare('PRAGMA table_info(jobs)').all().map((c) => c.name));
-  for (const [col, def] of [['is_part', 'INTEGER DEFAULT 0'], ['is_contract', 'INTEGER DEFAULT 0'], ['hidden', 'INTEGER DEFAULT 0'], ['region', "TEXT DEFAULT 'global'"], ['tailored_tex', 'TEXT'], ['tailored_pdf', 'TEXT'], ['tailored_by', 'TEXT'], ['tailored_at', 'TEXT']]) {
+  for (const [col, def] of [['is_part', 'INTEGER DEFAULT 0'], ['is_contract', 'INTEGER DEFAULT 0'], ['hidden', 'INTEGER DEFAULT 0'], ['curated', 'INTEGER DEFAULT 0'], ['language', "TEXT DEFAULT 'en'"], ['region', "TEXT DEFAULT 'global'"], ['tailored_tex', 'TEXT'], ['tailored_pdf', 'TEXT'], ['tailored_by', 'TEXT'], ['tailored_at', 'TEXT']]) {
     if (!cols.has(col)) db.exec(`ALTER TABLE jobs ADD COLUMN ${col} ${def}`);
   }
 
@@ -127,9 +131,9 @@ export function upsertJobs(jobs) {
     INSERT INTO jobs (
       id, source, region, title, company, url, location, salary, job_type, tags, description, date,
       score, fit, eligibility, money, speed, breakdown, reasons, warnings, skills,
-      is_part, is_contract,
+      is_part, is_contract, curated, language,
       status, notes, created_at, updated_at, applied_at, follow_up_at, follow_up_count
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, NULL, NULL, 0)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, NULL, NULL, 0)
     ON CONFLICT(id) DO UPDATE SET
       source = excluded.source,
       region = excluded.region,
@@ -153,6 +157,8 @@ export function upsertJobs(jobs) {
       skills = excluded.skills,
       is_part = excluded.is_part,
       is_contract = excluded.is_contract,
+      curated = excluded.curated,
+      language = excluded.language,
       hidden = 0,
       updated_at = excluded.updated_at
   `);
@@ -185,6 +191,8 @@ export function upsertJobs(jobs) {
       JSON.stringify(j.skills || []),
       j.is_part ? 1 : 0,
       j.is_contract ? 1 : 0,
+      j.curated ? 1 : 0,
+      j.language || detectLanguage(j.description),
       j.notes || '',
       now,
       now,
@@ -279,7 +287,7 @@ export function reconcile(settings = cachedSettings) {
   const upd = db.prepare(`
     UPDATE jobs SET score = ?, fit = ?, eligibility = ?, money = ?, speed = ?,
       breakdown = ?, reasons = ?, warnings = ?, skills = ?, is_part = ?, is_contract = ?,
-      hidden = ?, updated_at = ? WHERE id = ?
+      curated = ?, hidden = 0, updated_at = ? WHERE id = ?
   `);
   for (const row of rows) {
     const job = rowToJob(row);
@@ -288,7 +296,7 @@ export function reconcile(settings = cachedSettings) {
       Math.round(ev.score), Math.round(ev.fit), Math.round(ev.eligibility), Math.round(ev.money), Math.round(ev.speed),
       JSON.stringify(ev.breakdown || {}), JSON.stringify(ev.reasons || []), JSON.stringify(ev.warnings || []),
       JSON.stringify(ev.skills || []), ev.partTime ? 1 : 0, ev.contract ? 1 : 0,
-      ev.eligible ? 0 : 1, isoNow(), job.id,
+      ev.curated ? 1 : 0, isoNow(), job.id,
     );
   }
 }
@@ -319,6 +327,7 @@ export function stats() {
   return {
     total,
     new: counts.new || 0,
+    curated: db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status = 'new' AND curated = 1 AND hidden = 0").get().n,
     applied: counts.applied || 0,
     interview: counts.interview || 0,
     offer: counts.offer || 0,

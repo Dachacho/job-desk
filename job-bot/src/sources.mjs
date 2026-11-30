@@ -11,6 +11,7 @@ export const SOURCE_META = [
   { key: 'remotive', name: 'Remotive', kind: 'api', home: 'https://remotive.com' },
   { key: 'jobicy', name: 'Jobicy', kind: 'api', home: 'https://jobicy.com' },
   { key: 'himalayas', name: 'Himalayas', kind: 'api', home: 'https://himalayas.app' },
+  { key: 'hn', name: 'HN Who is Hiring', kind: 'api', home: 'https://news.ycombinator.com' },
   { key: 'larajobs', name: 'LaraJobs', kind: 'rss', home: 'https://larajobs.com' },
   { key: 'djinni', name: 'Djinni', kind: 'rss', home: 'https://djinni.co' },
   { key: 'arbeitnow', name: 'Arbeitnow', kind: 'api', home: 'https://arbeitnow.com' },
@@ -49,7 +50,7 @@ const decodeXml = (s) =>
     .replace(/&nbsp;/g, ' ');
 
 const money = (min, max, currency = 'USD', period = 'year') => {
-  const n = (v) => (v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
+  const n = (v) => (v == null || v === '' || Number(v) === 0 || Number.isNaN(Number(v)) ? null : Number(v));
   const a = n(min), b = n(max);
   if (a == null && b == null) return '';
   const fmt = (v) => (period === 'hour' ? `$${v}` : `$${Math.round(v / 1000)}k`);
@@ -382,9 +383,49 @@ async function myjobs() {
     .filter((j) => SOFTWARE_TITLE.test(j.title) && !NON_SOFTWARE.test(j.title));
 }
 
+export function parseHnComment(comment) {
+  const text = clean(comment.text || '');
+  if (text.length < 40) return null;
+  const parts = text.split('|').map((s) => s.trim()).filter(Boolean);
+  const company = (parts[0] || '')
+    .replace(/\s+is hiring.*$/i, '')
+    .replace(/\(https?:\/\/[^)]+\)/gi, '')
+    .replace(/https?:\/\/\S+/gi, '')
+    .trim()
+    .slice(0, 90);
+  const title = (parts.find((p) => SOFTWARE_TITLE.test(p)) || parts[1] || parts[0] || 'Engineering role').slice(0, 150);
+  const remote = /\bremote|anywhere|worldwide\b/i.test(text);
+  return {
+    id: `hn-${comment.id}`,
+    source: 'HN Who is Hiring',
+    region: 'global',
+    title,
+    company,
+    url: `https://news.ycombinator.com/item?id=${comment.id}`,
+    location: remote ? 'Remote / worldwide' : 'See HN post',
+    salary: '',
+    job_type: remote ? 'remote' : '',
+    tags: ['HN'],
+    description: text.slice(0, 8000),
+    date: comment.created_at || new Date().toISOString(),
+  };
+}
+
+async function hn() {
+  const search = await getJson('https://hn.algolia.com/api/v1/search_by_date?query=Ask%20HN%3A%20Who%20is%20hiring%3F&tags=story&hitsPerPage=10', 30000);
+  const hit = (search.hits || []).find((h) => /^Ask HN: Who is hiring\?/.test(h.title || ''));
+  if (!hit) return [];
+  const thread = await getJson(`https://hn.algolia.com/api/v1/items/${hit.objectID}`, 30000);
+  const jobs = (thread.children || [])
+    .map(parseHnComment)
+    .filter(Boolean)
+    .filter((j) => SOFTWARE_TITLE.test(j.title) && !NON_SOFTWARE.test(j.title));
+  return jobs.slice(0, 100);
+}
+
 const FETCHERS = {
   mycv, jobsge, hrge, myjobs,
-  remoteok, remotive, jobicy, himalayas, larajobs,
+  remoteok, remotive, jobicy, himalayas, hn, larajobs,
   djinni, arbeitnow, workingnomads, euremote, nodesk, jobspresso,
 };
 

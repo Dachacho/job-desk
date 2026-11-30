@@ -9,7 +9,7 @@
 
 import fs from 'node:fs/promises';
 import { fetchAll, SOURCE_META } from './src/sources.mjs';
-import { rankJobs } from './src/score.mjs';
+import { scoreJobs } from './src/score.mjs';
 import * as store from './src/store.mjs';
 
 store.init();
@@ -24,7 +24,7 @@ const toStored = (job) => ({
 async function cmdFetch() {
   console.log(`Fetching ${SOURCE_META.length} sources…`);
   const { jobs, reports } = await fetchAll(settings);
-  const ranked = rankJobs(jobs, settings).map(toStored);
+  const ranked = scoreJobs(jobs, settings).map(toStored);
   const result = store.upsertJobs(ranked);
   store.reconcile(settings);
   console.log(`\nFetched ${jobs.length}. ${ranked.length} passed the filter. ${result.added} new.`);

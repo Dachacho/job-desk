@@ -16,6 +16,8 @@ export const clean = (html) =>
     .replace(/&gt;/g, '>')
     .replace(/&#39;/g, "'")
     .replace(/&quot;/g, '"')
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
     .replace(/\s+/g, ' ')
     .trim();
 
@@ -98,3 +100,10 @@ export function parseSalary(text, gelRate = 0.37) {
 }
 
 export const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+
+export function detectLanguage(text = '') {
+  const t = String(text);
+  if (/[\u10A0-\u10FF]/.test(t)) return 'ka';
+  if (/[\u0400-\u04FF]/.test(t)) return 'ua/ru';
+  return 'en';
+}

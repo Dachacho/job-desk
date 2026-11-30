@@ -29,6 +29,7 @@ const DEFAULTS = {
     remotive: true,
     jobicy: true,
     himalayas: true,
+    hn: true,
     larajobs: true,
     djinni: true,
     arbeitnow: true,

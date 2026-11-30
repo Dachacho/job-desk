@@ -93,7 +93,7 @@ function visibleJobs() {
   if (S.view === 'georgia') list = list.filter((j) => j.region === 'georgia');
   else list = list.filter((j) => j.region !== 'georgia');
   let queue = false;
-  if (S.filter === 'queue') { list = list.filter((j) => j.status === 'new' && j.curated); queue = true; }
+  if (S.filter === 'queue') { list = list.filter((j) => j.status === 'new' && j.shortlist); queue = true; }
   else if (S.filter === 'fetched') list = list.filter((j) => j.status === 'new');
   else if (S.filter === 'new') list = list.filter((j) => j.status === 'new');
   else if (S.filter === 'part') list = list.filter((j) => j.is_part || j.is_contract);
@@ -110,7 +110,7 @@ function visibleJobs() {
   if (S.sort === 'date') list.sort((a, b) => String(b.date).localeCompare(String(a.date)));
   else if (S.sort === 'company') list.sort((a, b) => String(a.company).localeCompare(String(b.company)));
   else list.sort((a, b) => b.score - a.score || daysAgo(a.date) - daysAgo(b.date));
-  if (queue && !S.q) list = list.slice(0, S.data.settings.quota || 10);
+  if (queue && !S.q) list = list.slice(0, S.data.settings.shortlistSize || 5);
   return list;
 }
 
@@ -164,12 +164,13 @@ function viewToday() {
   const regionJobs = S.jobs.filter((j) => j.region === (isGeorgia ? 'georgia' : 'global'));
   const totalNew = regionJobs.filter((j) => j.status === 'new').length;
   const curatedNew = regionJobs.filter((j) => j.status === 'new' && j.curated).length;
+  const shortlistNew = regionJobs.filter((j) => j.status === 'new' && j.shortlist).length;
   const title = isGeorgia ? 'Georgia desk' : "Today's desk";
   const sub = S.filter === 'queue'
-    ? (list.length ? `${list.length} in ${isGeorgia ? 'the local queue' : "today's queue"} / ${totalNew} fetched` : 'Queue clear.')
+    ? (list.length ? `${list.length} shortlisted / ${totalNew} fetched` : 'Shortlist clear.')
     : S.filter === 'fetched'
-      ? `${list.length} fetched / ${curatedNew} curated`
-      : `${list.length} shown / ${totalNew} fetched`;
+      ? `${list.length} fetched / ${shortlistNew} shortlisted`
+      : `${list.length} shown / ${curatedNew} curated`;
   return `
   <header class="masthead">
     <div class="masthead-top">
@@ -207,7 +208,7 @@ function georgiaStrip() {
 
 function toolbar(count) {
   const chips = [
-    ['queue', 'Queue'], ['fetched', 'All fetched'], ['fresh', 'Fresh'], ['part', 'Part-time'],
+    ['queue', 'Shortlist'], ['fetched', 'All fetched'], ['fresh', 'Fresh'], ['part', 'Part-time'],
     ...(S.data.stats.followUpsDue ? [['followups', `Follow-ups ${S.data.stats.followUpsDue}`]] : []),
     ['all', 'Desk'],
   ];
@@ -237,7 +238,7 @@ function emptyLedger() {
     </div>`;
   }
   return `<div class="empty">
-    <h3>The curated queue is clear.</h3>
+    <h3>The shortlist is clear.</h3>
     <p>Fetch a new batch, show everything fetched, or paste a job you found on Upwork or LinkedIn. Nothing gets submitted until you say so.</p>
     <button class="btn primary" data-action="fetch">Fetch jobs</button>
     ${S.filter === 'queue' ? '<button class="btn ghost" data-filter="fetched">Show all fetched</button>' : ''}
@@ -367,6 +368,7 @@ function viewSettings() {
       <div class="field"><label for="s-model">OpenCode model</label><input id="s-model" name="opencodeModel" value="${esc(st.opencodeModel)}"></div>
       <div class="field"><label for="s-min">Salary floor (USD/month)</label><input id="s-min" name="minSalary" type="number" min="0" value="${st.minSalary}"></div>
       <div class="field"><label for="s-quota">Daily quota</label><input id="s-quota" name="quota" type="number" min="1" max="30" value="${st.quota}"></div>
+      <div class="field"><label for="s-shortlist">Shortlist size</label><input id="s-shortlist" name="shortlistSize" type="number" min="1" max="30" value="${st.shortlistSize ?? 5}"></div>
       <div class="field full">
         <label>Sources</label>
         ${sources.map((s) => `<div class="toggle-row"><label for="src-${s.key}">${esc(s.name)}</label><button type="button" class="toggle ${st.sources?.[s.key] !== false ? 'on' : ''}" data-source="${s.key}" id="src-${s.key}" aria-label="${esc(s.name)}"></button></div>`).join('')}
@@ -772,6 +774,7 @@ async function saveSettings(e) {
   body.experienceYears = Number(body.experienceYears) || 2;
   body.maxRequiredYears = Number(body.maxRequiredYears) || 3;
   body.quota = Number(body.quota) || 10;
+  body.shortlistSize = Number(body.shortlistSize) || 5;
   body.sources = {};
   $$('[data-source]').forEach((b) => { body.sources[b.dataset.source] = b.classList.contains('on'); });
   try {

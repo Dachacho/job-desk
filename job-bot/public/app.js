@@ -12,7 +12,7 @@ const S = {
   view: 'today',
   selected: null,
   q: '',
-  filter: 'new',
+  filter: 'queue',
   sort: 'score',
   theme: localStorage.getItem('jd-theme') || 'light',
   focusIds: [],
@@ -91,7 +91,9 @@ function selectedJob() {
 
 function visibleJobs() {
   let list = [...S.jobs];
-  if (S.filter === 'new') list = list.filter((j) => j.status === 'new');
+  let queue = false;
+  if (S.filter === 'queue') { list = list.filter((j) => j.status === 'new'); queue = true; }
+  else if (S.filter === 'new') list = list.filter((j) => j.status === 'new');
   else if (S.filter === 'part') list = list.filter((j) => j.is_part || j.is_contract);
   else if (S.filter === 'fresh') list = list.filter((j) => daysAgo(j.date) <= 7);
   else if (S.filter === 'followups') list = (S.data?.followUps || []).slice();
@@ -106,6 +108,7 @@ function visibleJobs() {
   if (S.sort === 'date') list.sort((a, b) => String(b.date).localeCompare(String(a.date)));
   else if (S.sort === 'company') list.sort((a, b) => String(a.company).localeCompare(String(b.company)));
   else list.sort((a, b) => b.score - a.score || daysAgo(a.date) - daysAgo(b.date));
+  if (queue && !S.q) list = list.slice(0, S.data.settings.quota || 10);
   return list;
 }
 
@@ -153,12 +156,16 @@ function viewToday() {
   const stats = S.data.stats;
   const list = visibleJobs();
   const quota = S.data.settings.quota || 10;
+  const totalNew = S.jobs.filter((j) => j.status === 'new').length;
+  const sub = S.filter === 'queue'
+    ? (list.length ? `${list.length} in today's queue / ${totalNew} new on the desk` : 'Queue clear.')
+    : `${list.length} shown / ${totalNew} new on the desk`;
   return `
   <header class="masthead">
     <div class="masthead-top">
       <div>
         <div class="date">${fmtDate()}</div>
-        <div class="title-row"><h1>Today's desk</h1><span class="sub">${list.length ? `${list.length} worth opening.` : 'Nothing new yet.'}</span></div>
+        <div class="title-row"><h1>Today's desk</h1><span class="sub">${sub}</span></div>
       </div>
       <div class="masthead-actions">
         <button class="btn primary" data-action="focus" ${list.length ? '' : 'disabled'}>Start applying</button>
@@ -178,9 +185,9 @@ function viewToday() {
 
 function toolbar(count) {
   const chips = [
-    ['new', 'New'], ['part', 'Part-time'], ['fresh', 'Fresh'],
+    ['queue', 'Queue'], ['fresh', 'Fresh'], ['part', 'Part-time'],
     ...(S.data.stats.followUpsDue ? [['followups', `Follow-ups ${S.data.stats.followUpsDue}`]] : []),
-    ['all', 'All'],
+    ['all', 'Desk'],
   ];
   return `
   <div class="toolbar">
@@ -199,10 +206,11 @@ function toolbar(count) {
 
 function emptyLedger() {
   return `<div class="empty">
-    <h3>The desk is clear.</h3>
+    <h3>The queue is clear.</h3>
     <p>Fetch a new batch, or paste a job you found on Upwork or LinkedIn. Nothing gets submitted until you say so.</p>
     <button class="btn primary" data-action="fetch">Fetch jobs</button>
     <a class="btn ghost" href="#/add">Add a job</a>
+    <button class="btn ghost" data-filter="all">Show the full desk</button>
   </div>`;
 }
 

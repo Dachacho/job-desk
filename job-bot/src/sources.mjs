@@ -1,6 +1,40 @@
-import { clean, hash } from './util.mjs';
+import { clean, hash, lower } from './util.mjs';
 
 const BROWSER_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125 Safari/537.36';
+
+// Keep a lid on total outbound concurrency. Pagination can add ~100 requests
+// per fetch; without this, boards start returning 429/timeouts.
+const MAX_HTTP = 12;
+let activeHttp = 0;
+const httpWaiters = [];
+async function withHttpSlot(fn) {
+  if (activeHttp >= MAX_HTTP) await new Promise((resolve) => httpWaiters.push(resolve));
+  activeHttp++;
+  try { return await fn(); }
+  finally {
+    activeHttp--;
+    const next = httpWaiters.shift();
+    if (next) next();
+  }
+}
+
+/** Run async work with bounded concurrency, preserving index + errors. */
+async function mapSettled(items, limit, fn) {
+  const out = new Array(items.length);
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (true) {
+      const i = cursor++;
+      if (i >= items.length) return;
+      try { out[i] = { status: 'fulfilled', value: await fn(items[i], i) }; }
+      catch (reason) { out[i] = { status: 'rejected', reason }; }
+    }
+  });
+  await Promise.all(workers);
+  return out;
+}
+
+const dedupeById = (rows) => [...new Map(rows.map((j) => [j.id, j])).values()];
 
 export const SOURCE_META = [
   { key: 'mycv', name: 'MyCV.ge (HR.ge + Jobs.ge)', kind: 'api', region: 'georgia', home: 'https://mycv.ge' },
@@ -18,21 +52,31 @@ export const SOURCE_META = [
   { key: 'workingnomads', name: 'Working Nomads', kind: 'api', home: 'https://www.workingnomads.com' },
   { key: 'euremote', name: 'EU Remote Jobs', kind: 'rss', home: 'https://euremotejobs.com' },
   { key: 'nodesk', name: 'NoDesk', kind: 'rss', home: 'https://nodesk.co' },
-  { key: 'jobspresso', name: 'Jobspresso', kind: 'rss', home: 'https://jobspresso.co' },
+  { key: 'pyjobs', name: 'PyJobs', kind: 'rss', home: 'https://pyjobs.com' },
 ];
 
 async function getJson(url, timeoutMs = 25000) {
   let last;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const res = await fetch(url, {
-        headers: { 'user-agent': 'job-desk/2.0 (+personal job search)' },
-        signal: AbortSignal.timeout(timeoutMs),
+      return await withHttpSlot(async () => {
+        const res = await fetch(url, {
+          headers: { 'user-agent': 'job-desk/2.0 (+personal job search)' },
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+        if (res.ok) return res.json();
+        const err = new Error(`${res.status} ${url}`);
+        err.status = res.status;
+        throw err;
       });
-      if (res.ok) return res.json();
-      last = new Error(`${res.status} ${url}`);
-      if (res.status < 500) break;
-    } catch (err) { last = err; }
+    } catch (err) {
+      last = err;
+      if (err.status === 429 || err.status === 503) {
+        await new Promise((r) => setTimeout(r, 2000));
+        continue;
+      }
+      if (err.status && err.status < 500) break;
+    }
     await new Promise((r) => setTimeout(r, 350));
   }
   throw last;
@@ -42,14 +86,49 @@ async function getText(url, timeoutMs = 25000, ua = 'job-desk/2.0 (+personal job
   let last;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const res = await fetch(url, {
-        headers: { 'user-agent': ua },
-        signal: AbortSignal.timeout(timeoutMs),
+      return await withHttpSlot(async () => {
+        const res = await fetch(url, {
+          headers: { 'user-agent': ua },
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+        if (res.ok) return res.text();
+        const err = new Error(`${res.status} ${url}`);
+        err.status = res.status;
+        throw err;
       });
-      if (res.ok) return res.text();
-      last = new Error(`${res.status} ${url}`);
-      if (res.status < 500) break;
-    } catch (err) { last = err; }
+    } catch (err) {
+      last = err;
+      if (err.status && err.status < 500) break;
+    }
+    await new Promise((r) => setTimeout(r, 350));
+  }
+  throw last;
+}
+
+async function postJson(url, body, timeoutMs = 25000) {
+  let last;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      return await withHttpSlot(async () => {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'user-agent': 'job-desk/2.0 (+personal job search)',
+            'content-type': 'application/json',
+            accept: 'application/json',
+          },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+        if (res.ok) return res.json();
+        const err = new Error(`${res.status} ${url}`);
+        err.status = res.status;
+        throw err;
+      });
+    } catch (err) {
+      last = err;
+      if (err.status && err.status < 500) break;
+    }
     await new Promise((r) => setTimeout(r, 350));
   }
   throw last;
@@ -64,6 +143,25 @@ const decodeXml = (s) =>
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .replace(/&nbsp;/g, ' ');
+
+const cleanLines = (html) =>
+  String(html ?? '')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 
 const money = (min, max, currency = 'USD', period = 'year') => {
   const n = (v) => (v == null || v === '' || Number(v) === 0 || Number.isNaN(Number(v)) ? null : Number(v));
@@ -95,6 +193,11 @@ function parseRss(xml, source) {
     }
     const link = tag('link');
     const desc = clean(tag('description') || tag('content:encoded'));
+    if (!company && desc) {
+      const first = desc.split(/\.\s/)[0] || '';
+      const at = first.match(/\bat\s+([^.]{2,80})$/i);
+      if (at) company = at[1].trim();
+    }
     return {
       id: `${source.toLowerCase().replace(/[^a-z]/g, '')}-${hash(link || title)}`,
       source,
@@ -131,54 +234,94 @@ async function remoteok() {
 }
 
 async function remotive() {
-  const data = await getJson('https://remotive.com/api/remote-jobs?limit=200');
-  return (data.jobs || []).map((j) => ({
-    id: `rem-${j.id}`,
-    source: 'Remotive',
-    title: j.title,
-    company: j.company_name || '',
-    url: j.url,
-    location: j.candidate_required_location || 'Remote',
-    salary: j.salary || '',
-    job_type: j.job_type || '',
-    tags: Array.isArray(j.tags) ? j.tags : [],
-    description: clean(j.description),
-    date: j.publication_date || '',
-  }));
+  const urls = [
+    'https://remotive.com/api/remote-jobs?limit=200',
+    'https://remotive.com/api/remote-jobs?category=software-dev&limit=200',
+  ];
+  const pages = await mapSettled(urls, 2, (u) => getJson(u, 30000));
+  const rows = pages
+    .filter((r) => r.status === 'fulfilled')
+    .flatMap((r) => r.value.jobs || []);
+  if (!rows.length) throw new Error('Remotive returned nothing');
+  return dedupeById(rows
+    .filter((j) => SOFTWARE_TITLE.test(j.title || '') && !NON_SOFTWARE.test(j.title || ''))
+    .map((j) => ({
+      id: `rem-${j.id}`,
+      source: 'Remotive',
+      title: j.title,
+      company: j.company_name || '',
+      url: j.url,
+      location: j.candidate_required_location || 'Remote',
+      salary: j.salary || '',
+      job_type: j.job_type || '',
+      tags: Array.isArray(j.tags) ? j.tags : [],
+      description: clean(j.description),
+      date: j.publication_date || '',
+    })));
 }
 
 async function jobicy() {
-  const data = await getJson('https://jobicy.com/api/v2/remote-jobs?count=100');
-  return (data.jobs || []).map((j) => ({
-    id: `job-${j.id}`,
-    source: 'Jobicy',
-    title: j.jobTitle,
-    company: j.companyName || '',
-    url: j.url,
-    location: j.jobGeo || 'Remote',
-    salary: money(j.salaryMin, j.salaryMax, j.salaryCurrency, j.salaryPeriod),
-    job_type: Array.isArray(j.jobType) ? j.jobType.join(', ') : (j.jobType || ''),
-    tags: Array.isArray(j.jobIndustry) ? j.jobIndustry : [],
-    description: clean(j.jobDescription || j.jobExcerpt),
-    date: j.pubDate || '',
-  }));
+  const urls = [
+    'https://jobicy.com/api/v2/remote-jobs?count=100',
+    'https://jobicy.com/api/v2/remote-jobs?count=100&industry=engineering',
+    'https://jobicy.com/api/v2/remote-jobs?count=100&geo=europe',
+    'https://jobicy.com/api/v2/remote-jobs?count=100&tag=node',
+    'https://jobicy.com/api/v2/remote-jobs?count=100&tag=php',
+    'https://jobicy.com/api/v2/remote-jobs?count=100&tag=laravel',
+    'https://jobicy.com/api/v2/remote-jobs?count=100&tag=javascript',
+    'https://jobicy.com/api/v2/remote-jobs?count=100&tag=python',
+    'https://jobicy.com/api/v2/remote-jobs?count=100&tag=react',
+    'https://jobicy.com/api/v2/remote-jobs?count=100&tag=devops',
+  ];
+  const pages = await mapSettled(urls, 5, (u) => getJson(u, 30000));
+  const rows = pages
+    .filter((r) => r.status === 'fulfilled')
+    .flatMap((r) => r.value.jobs || []);
+  if (!rows.length) throw new Error('Jobicy returned nothing');
+  return dedupeById(rows
+    .filter((j) => SOFTWARE_TITLE.test(j.jobTitle || '') && !NON_SOFTWARE.test(j.jobTitle || ''))
+    .map((j) => ({
+      id: `job-${j.id}`,
+      source: 'Jobicy',
+      title: j.jobTitle,
+      company: j.companyName || '',
+      url: j.url,
+      location: j.jobGeo || 'Remote',
+      salary: money(j.salaryMin, j.salaryMax, j.salaryCurrency, j.salaryPeriod),
+      job_type: Array.isArray(j.jobType) ? j.jobType.join(', ') : (j.jobType || ''),
+      tags: Array.isArray(j.jobIndustry) ? j.jobIndustry : [],
+      description: clean(j.jobDescription || j.jobExcerpt),
+      date: j.pubDate || '',
+    })));
 }
 
 async function himalayas() {
-  const data = await getJson('https://himalayas.app/jobs/api?limit=200');
-  return (data.jobs || []).map((j) => ({
-    id: `him-${j.guid}`,
-    source: 'Himalayas',
-    title: j.title,
-    company: j.companyName || '',
-    url: j.applicationLink || j.guid,
-    location: Array.isArray(j.locationRestrictions) ? j.locationRestrictions.join(', ') : 'Remote',
-    salary: money(j.minSalary, j.maxSalary, j.currency, j.salaryPeriod),
-    job_type: j.employmentType || '',
-    tags: Array.isArray(j.categories) ? j.categories : [],
-    description: clean(j.description || j.excerpt),
-    date: j.pubDate || '',
-  }));
+  // The API caps `limit` at 20 and supports offset; walk enough pages to cover
+  // a few days of listings instead of only the first 20.
+  const offsets = Array.from({ length: 30 }, (_, i) => i * 20);
+  const pages = await mapSettled(offsets, 6, (offset) =>
+    getJson(`https://himalayas.app/jobs/api?limit=20&offset=${offset}`, 30000));
+  const rows = pages
+    .filter((r) => r.status === 'fulfilled')
+    .flatMap((r) => r.value.jobs || []);
+  if (!rows.length) throw new Error('Himalayas returned nothing');
+  return dedupeById(rows
+    .filter((j) => SOFTWARE_TITLE.test(j.title || '') && !NON_SOFTWARE.test(j.title || ''))
+    .map((j) => ({
+      id: `him-${j.guid}`,
+      source: 'Himalayas',
+      title: j.title,
+      company: j.companyName || '',
+      url: j.applicationLink || j.guid,
+      location: Array.isArray(j.locationRestrictions) && j.locationRestrictions.length
+        ? j.locationRestrictions.join(', ')
+        : 'Remote',
+      salary: money(j.minSalary, j.maxSalary, j.currency, j.salaryPeriod),
+      job_type: j.employmentType || '',
+      tags: Array.isArray(j.categories) ? j.categories : [],
+      description: clean(j.description || j.excerpt),
+      date: j.pubDate || '',
+    })));
 }
 
 async function larajobs() {
@@ -190,9 +333,22 @@ async function djinni() {
 }
 
 async function arbeitnow() {
-  const data = await getJson('https://arbeitnow.com/api/job-board-api');
-  return (data.data || [])
+  const rows = [];
+  for (let page = 1; page <= 6; page++) {
+    try {
+      const data = await getJson(`https://www.arbeitnow.com/api/job-board-api?page=${page}`, 30000);
+      const batch = data.data || [];
+      rows.push(...batch);
+      if (batch.length < 100) break;
+    } catch (err) {
+      if (!rows.length) throw new Error(`Arbeitnow unavailable (${String(err.message || err).slice(0, 80)})`);
+      break;
+    }
+    await new Promise((r) => setTimeout(r, 700));
+  }
+  return dedupeById(rows
     .filter((j) => j.remote)
+    .filter((j) => SOFTWARE_TITLE.test(j.title || '') && !NON_SOFTWARE.test(j.title || ''))
     .map((j) => ({
       id: `arb-${j.slug}`,
       source: 'Arbeitnow',
@@ -205,7 +361,7 @@ async function arbeitnow() {
       tags: Array.isArray(j.tags) ? j.tags : [],
       description: clean(j.description),
       date: j.created_at || '',
-    }));
+    })));
 }
 
 async function workingnomads() {
@@ -233,11 +389,11 @@ async function nodesk() {
   return parseRss(await getText('https://nodesk.co/remote-jobs/index.xml'), 'NoDesk');
 }
 
-async function jobspresso() {
-  return parseRss(await getText('https://jobspresso.co/feed/'), 'Jobspresso');
+async function pyjobs() {
+  return parseRss(await getText('https://pyjobs.com/rss'), 'PyJobs');
 }
 
-const SOFTWARE_TITLE = /\b(developer|engineer|programmer|software|backend|back-end|frontend|front-end|full.?stack|devops|sre|qa|tester|test automation|data engineer|data analyst|business intelligence|bi developer|python|javascript|typescript|node|react|php|laravel|java|unity|unreal|system administrator|sysadmin|database|sql|it support|erp)\b|\bIT\b|დეველოპერ|ინჟინერ|პროგრამისტ|ვებ|პროგრამულ|სისტემურ|მონაცემთ|ტესტერ|ადმინისტრატორ|ბაზის/i;
+const SOFTWARE_TITLE = /\b(developer|engineer|programmer|software|backend|back-end|frontend|front-end|full.?stack|devops|sre|qa|tester|test automation|data engineer|data analyst|business intelligence|bi developer|python|javascript|typescript|node|react|php|laravel|java|unity|unreal|system administrator|sysadmin|database|sql|it support|erp|founding|product engineer|technical staff|mts|swe|sde|ai|ml|machine learning|llm|platform|api|integration|cloud|security|mobile|ios|android|blockchain|web3)\b|\bIT\b|დეველოპერ|ინჟინერ|პროგრამისტ|ვებ|პროგრამულ|სისტემურ|მონაცემთ|ტესტერ|ადმინისტრატორ|ბაზის/i;
 const NON_SOFTWARE = /\b(mechanical|electrical|civil|construction|hvac|welder|technician|sales|marketing|accountant|recruiter|teacher|driver|cook|waiter|nurse|doctor|design engineer|structural|logistics|pos terminal|service technician|field engineer|hardware|support)\b|ოპერატორ|მიმტან|მზარეულ|ბუღალტერ|გაყიდვ|მარკეტინგ|მენეჯერ|დირექტორ|მექანიკ|ელექტრ|მშენებ|ტექნიკოს|ლოგისტ|ფასად|პრისეილ|იტ პროდუქტ/i;
 
 export function parseJobsGeHtml(html) {
@@ -267,7 +423,7 @@ export function parseJobsGeHtml(html) {
       date: new Date().toISOString(),
     });
   }
-  return [...new Map(out.map((j) => [j.id, j])).values()].slice(0, 120);
+  return [...new Map(out.map((j) => [j.id, j])).values()].slice(0, 400);
 }
 
 export function parseHrGeHtml(html) {
@@ -299,7 +455,7 @@ export function parseHrGeHtml(html) {
       date: new Date().toISOString(),
     });
   }
-  return [...new Map(out.map((j) => [j.id, j])).values()].slice(0, 120);
+  return [...new Map(out.map((j) => [j.id, j])).values()].slice(0, 400);
 }
 
 export function normalizeMycvItem(item) {
@@ -338,21 +494,34 @@ async function mycv() {
     'https://nxnest.mycv.ge/api/jobs?q=engineer&pageSize=100',
     'https://nxnest.mycv.ge/api/jobs?q=programmer&pageSize=100',
     'https://nxnest.mycv.ge/api/jobs?q=software&pageSize=100',
+    'https://nxnest.mycv.ge/api/jobs?q=backend&pageSize=100',
+    'https://nxnest.mycv.ge/api/jobs?q=frontend&pageSize=100',
+    'https://nxnest.mycv.ge/api/jobs?q=fullstack&pageSize=100',
+    'https://nxnest.mycv.ge/api/jobs?q=devops&pageSize=100',
+    'https://nxnest.mycv.ge/api/jobs?q=data&pageSize=100',
+    'https://nxnest.mycv.ge/api/jobs?q=qa&pageSize=100',
+    'https://nxnest.mycv.ge/api/jobs?q=php&pageSize=100',
+    'https://nxnest.mycv.ge/api/jobs?q=node&pageSize=100',
+    'https://nxnest.mycv.ge/api/jobs?q=javascript&pageSize=100',
+    'https://nxnest.mycv.ge/api/jobs?q=typescript&pageSize=100',
+    'https://nxnest.mycv.ge/api/jobs?q=react&pageSize=100',
+    'https://nxnest.mycv.ge/api/jobs?q=laravel&pageSize=100',
+    'https://nxnest.mycv.ge/api/jobs?q=python&pageSize=100',
     'https://nxnest.mycv.ge/api/jobs?q=junior&pageSize=100',
     'https://nxnest.mycv.ge/api/jobs?q=intern&pageSize=100',
   ];
-  const pages = (await Promise.allSettled(urls.map((u) => getJson(u, 30000))))
+  const pages = await mapSettled(urls, 4, (u) => getJson(u, 30000));
+  const items = pages
     .filter((r) => r.status === 'fulfilled')
-    .map((r) => r.value);
-  if (!pages.length) throw new Error('MyCV API returned nothing');
-  const items = pages.flatMap((p) => p.items || []);
+    .flatMap((r) => r.value.items || []);
+  if (!items.length) throw new Error('MyCV API returned nothing');
   const filtered = items.filter((item) => {
     const title = String(item.title || '');
     return item.active !== false
       && SOFTWARE_TITLE.test(title)
       && !NON_SOFTWARE.test(title);
   });
-  return [...new Map(filtered.map((item) => [item.id, normalizeMycvItem(item)])).values()].slice(0, 200);
+  return dedupeById(filtered.map(normalizeMycvItem)).slice(0, 400);
 }
 
 async function jobsge() {
@@ -360,12 +529,61 @@ async function jobsge() {
     .filter((j) => SOFTWARE_TITLE.test(j.title) && !NON_SOFTWARE.test(j.title));
 }
 
+const HRGE_API = 'https://api.p.hr.ge/public-portal/tenant/1/api/v3';
+
+export function normalizeHrGeItem(item, detail = null) {
+  const id = item.announcementId || item.id;
+  const locs = detail?.addresses || item.locations || [];
+  const remote = item.isWorkFromHome || /remote/i.test(String(item.employmentForm || ''));
+  const location = remote
+    ? `Remote (Georgia${locs.length ? ` / ${locs[0]}` : ''})`
+    : `${locs[0] || 'Tbilisi'}, Georgia`;
+  const salary = detail?.salaryFrom || detail?.salaryTo
+    ? `${detail.salaryFrom ?? ''}${detail.salaryFrom && detail.salaryTo ? '–' : ''}${detail.salaryTo ?? ''} GEL/mo`
+    : '';
+  const cats = (detail?.categories || []).map((c) => (typeof c === 'string' ? c : c?.name)).filter(Boolean);
+  return {
+    id: `hrge-${id}`,
+    source: 'HR.ge',
+    region: 'georgia',
+    title: detail?.title || item.title || 'Untitled role',
+    company: item.customerName || detail?.customerName || '',
+    url: `https://hr.ge/en/announcement/${id}`,
+    location,
+    salary,
+    job_type: remote ? 'remote' : '',
+    tags: [...cats, ...(remote ? ['remote'] : []), 'Georgia'],
+    description: clean(detail?.description || `${item.title || ''}${item.customerName ? ` at ${item.customerName}` : ''}.`),
+    date: detail?.publishDate || item.publishDate || new Date().toISOString(),
+  };
+}
+
 async function hrge() {
-  const pages = await Promise.all([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((pg) =>
-    getText(`https://hr.ge/en/search-posting?pg=${pg}`, 30000, BROWSER_UA)));
-  return pages
-    .flatMap((html) => parseHrGeHtml(html))
-    .filter((j) => SOFTWARE_TITLE.test(j.title) && !NON_SOFTWARE.test(j.title));
+  // HR.ge's public search API is far more reliable than scraping its Angular
+  // SSR page, which ignores ?pg= and returns the same 100 tiles every time.
+  const queries = [
+    'developer', 'engineer', 'programmer', 'software', 'backend', 'frontend',
+    'fullstack', 'devops', 'qa', 'php', 'node', 'javascript', 'typescript',
+    'react', 'laravel', 'python', 'data', 'junior', 'intern',
+  ];
+  const searches = await mapSettled(queries, 5, (query) =>
+    postJson(`${HRGE_API}/announcement-search`, { Query: query, Page: 1, Limit: 100, Start: 0 }, 30000));
+  const items = searches
+    .filter((r) => r.status === 'fulfilled')
+    .flatMap((r) => r.value.data?.announcements?.items || []);
+  if (!items.length) throw new Error('HR.ge search returned nothing');
+
+  const unique = [...new Map(items.map((x) => [x.announcementId, x])).values()];
+  const filtered = unique
+    .filter((x) => SOFTWARE_TITLE.test(x.title || '') && !NON_SOFTWARE.test(x.title || ''))
+    .slice(0, 120);
+
+  const details = await mapSettled(filtered, 5, (item) =>
+    getJson(`${HRGE_API}/announcement/${item.announcementId}`, 25000));
+  return filtered.map((item, i) => normalizeHrGeItem(
+    item,
+    details[i]?.status === 'fulfilled' ? details[i].value.data?.announcement : null,
+  ));
 }
 
 export function normalizeMyjobsItem(item) {
@@ -403,9 +621,19 @@ async function myjobs() {
 }
 
 export function parseHnComment(comment) {
-  const text = clean(comment.text || '');
+  const text = cleanLines(comment.text || '');
   if (text.length < 40) return null;
-  const parts = text.split('|').map((s) => s.trim()).filter(Boolean);
+  const firstLine = text.split(/\n/)[0];
+  const segments = firstLine.split('|').map((s) => s.trim()).filter(Boolean);
+  const parts = segments.length > 1 ? segments : text.split('|').map((s) => s.trim()).filter(Boolean);
+  const locSegment = segments.find((s) => /\b(remote|hybrid|on-?site|worldwide|anywhere)\b/i.test(s))
+    || segments.find((s) => /\b(US|USA|UK|EU|EMEA|Canada|Europe|Germany|Poland|Spain|Ireland|Romania|India|Australia)\b/.test(s))
+    || segments.find((s) => /,\s*[A-Z]{2}\b/.test(s));
+  const remote = /\bremote|anywhere|worldwide\b/i.test(text);
+  const onsite = /\bon-?site\b/i.test(locSegment || text);
+  const location = locSegment
+    ? `${locSegment}${onsite && !/on-?site/i.test(locSegment) ? ' · on-site' : ''}`
+    : remote ? 'Remote / worldwide' : 'See HN post';
   const company = (parts[0] || '')
     .replace(/\s+is hiring.*$/i, '')
     .replace(/\(\s*https?:\/\/[^)]*\)/gi, '')
@@ -414,7 +642,6 @@ export function parseHnComment(comment) {
     .trim()
     .slice(0, 90);
   const title = (parts.find((p) => SOFTWARE_TITLE.test(p)) || parts[1] || parts[0] || 'Engineering role').slice(0, 150);
-  const remote = /\bremote|anywhere|worldwide\b/i.test(text);
   return {
     id: `hn-${comment.id}`,
     source: 'HN Who is Hiring',
@@ -422,7 +649,7 @@ export function parseHnComment(comment) {
     title,
     company,
     url: `https://news.ycombinator.com/item?id=${comment.id}`,
-    location: remote ? 'Remote / worldwide' : 'See HN post',
+    location,
     salary: '',
     job_type: remote ? 'remote' : '',
     tags: ['HN'],
@@ -446,8 +673,26 @@ async function hn() {
 const FETCHERS = {
   mycv, jobsge, hrge, myjobs,
   remoteok, remotive, jobicy, himalayas, hn, larajobs,
-  djinni, arbeitnow, workingnomads, euremote, nodesk, jobspresso,
+  djinni, arbeitnow, workingnomads, euremote, nodesk, pyjobs,
 };
+
+/** Remove the same role repeated across boards, keeping the first source's copy. */
+function dedupeAcrossSources(jobs) {
+  const seen = new Set();
+  const out = [];
+  for (const job of jobs) {
+    const title = lower(job.title || '')
+      .replace(/\s*[\(\[][^)\]]*[)\]]\s*/g, ' ')
+      .replace(/[^a-z0-9+]+/g, ' ')
+      .trim();
+    const company = lower(job.company || '').replace(/[^a-z0-9]+/g, ' ').trim();
+    const key = company && title.length > 8 ? `${company}|${title}` : '';
+    if (key && seen.has(key)) continue;
+    if (key) seen.add(key);
+    out.push(job);
+  }
+  return out;
+}
 
 export async function fetchAll(config) {
   const enabled = SOURCE_META.filter((s) => config.sources?.[s.key] !== false);
@@ -466,5 +711,6 @@ export async function fetchAll(config) {
     if (r.status === 'fulfilled') jobs.push(...r.value);
     else reports.push({ key: enabled[i].key, name: enabled[i].name, count: 0, ok: false, error: String(r.reason?.message || r.reason) });
   }
-  return { jobs: jobs.map((j) => ({ ...j, region: j.region || 'global' })), reports };
+  const withRegion = jobs.map((j) => ({ ...j, region: j.region || 'global' }));
+  return { jobs: dedupeAcrossSources(withRegion), reports };
 }

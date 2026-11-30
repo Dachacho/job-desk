@@ -83,3 +83,12 @@ test('HN hiring comments parse into a job', () => {
   assert.match(job.location, /Remote/);
   assert.match(job.url, /item\?id=99/);
 });
+
+test('HN comments keep the location segment', () => {
+  const job = parseHnComment({
+    id: 100,
+    created_at: '2026-11-30T00:00:00Z',
+    text: 'Acme | Software Engineer | REMOTE (Canada) | TypeScript, Node | https://acme.test',
+  });
+  assert.match(job.location, /Canada/i);
+});

@@ -18,7 +18,8 @@ No cloud account. No noise.
 
 ## What it does
 
-- **Pulls** from **15 sources**: RemoteOK, Remotive, Jobicy, Himalayas, LaraJobs, Djinni, Arbeitnow, Working Nomads, EU Remote Jobs, NoDesk, Jobspresso, **plus a Georgian feed** from MyCV.ge, Jobs.ge, HR.ge, and MyJobs.ge.
+- **Pulls** from **16 sources**: RemoteOK, Remotive, Jobicy, Himalayas, HN Who is Hiring, LaraJobs, Djinni, Arbeitnow, Working Nomads, EU Remote Jobs, NoDesk, Jobspresso, **plus a Georgian feed** from MyCV.ge, Jobs.ge, HR.ge, and MyJobs.ge.
+- **Shows everything** it can parse: the **Queue** is curated; **All fetched** shows the full pool, with warnings for “3 years asked,” “7+ years,” “UK only,” “stack mismatch,” and non-English descriptions so you can filter by hand.
 - **Filters** to engineering roles that fit a **2-year profile**: remote/hybrid Tbilisi, **max 3 years required** (3 allowed but flagged), no US/India/UK-only, no senior/lead, no internships, salary floor.
 - **Scores 0–100** across fit, eligibility, money, and freshness — with a visible breakdown and “why this fits” reasons.
 - **Curates** the board: only roles you can actually go for, with one queue, quota, streak, and a focus review mode.
@@ -35,7 +36,7 @@ Requires **Node 22.5+** (for `node:sqlite`) and **Tectonic** (for resume compila
 
 ```bash
 npm run dev        # http://127.0.0.1:4317
-npm run fetch      # pull + score from 15 sources
+npm run fetch      # pull + score from 16 sources
 npm test           # score, source, and API tests
 ```
 
@@ -74,7 +75,7 @@ In focus mode: `a` file, `s` skip, `j`/`k` move, `⌘↵` file, `esc` close.
 ## Architecture
 
 ```
-src/sources.mjs   15 adapters → one normalized job shape (4 Georgian)
+src/sources.mjs   16 adapters → one normalized job shape (4 Georgian)
         │
 src/score.mjs     hard filters → 0–100 score + breakdown + reasons
         │
@@ -115,7 +116,7 @@ src/resume.mjs    opencode run → tailored .tex → Tectonic → one-page PDF
 npm test
 ```
 
-27 tests: scoring hard filters (including 4+ years, GEL salaries, Georgian titles), source parsers for jobs.ge / hr.ge / MyCV / MyJobs, salary parsing, iGaming bonus, manual bypass, rank order, plus an API integration test that boots the server on a temp DB and exercises bootstrap, manual add, file, follow-up, **resume tailor + PDF**, region filter, export, settings, and reset.
+28 tests: scoring hard filters (including 4+ years, GEL salaries, Georgian titles), source parsers for jobs.ge / hr.ge / MyCV / MyJobs / HN, salary parsing, iGaming bonus, manual bypass, rank order, plus an API integration test that boots the server on a temp DB and exercises bootstrap, manual add, file, follow-up, **resume tailor + PDF**, region filter, export, settings, and reset.
 
 ## Guardrails
 

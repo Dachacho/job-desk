@@ -99,6 +99,25 @@ test('follow-up advances the date and keeps the job filed', async () => {
   assert.ok(job.follow_up_at);
 });
 
+test('tailor endpoint returns a compiled PDF', async () => {
+  const r = await fetch(`${BASE}/api/jobs/${encodeURIComponent(manualId)}/tailor`, { method: 'POST' });
+  assert.equal(r.status, 200);
+  const d = await r.json();
+  assert.ok(d.job.tailored_tex.length > 800);
+  assert.ok(d.pdfUrl);
+  const pdf = await fetch(`${BASE}${d.pdfUrl}`);
+  assert.equal(pdf.status, 200);
+  assert.match(pdf.headers.get('content-type') || '', /application\/pdf/);
+});
+
+test('Georgian region filter works', async () => {
+  const r = await fetch(`${BASE}/api/jobs?region=georgia`);
+  assert.equal(r.status, 200);
+  const d = await r.json();
+  assert.ok(Array.isArray(d.jobs));
+  assert.ok(d.jobs.every((j) => j.region === 'georgia'));
+});
+
 test('csv export contains the manual job', async () => {
   const r = await fetch(`${BASE}/api/export?format=csv`);
   assert.equal(r.status, 200);

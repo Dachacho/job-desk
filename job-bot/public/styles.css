@@ -197,6 +197,7 @@ button { cursor: pointer; }
   font-weight: 650; font-size: 15.5px; letter-spacing: -.02em;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.geo-tag { display: inline-block; font: 9px/1 var(--mono); letter-spacing: .06em; background: var(--cobalt); color: var(--cobalt-ink); padding: 3px 4px; margin-right: 6px; vertical-align: 1px; }
 .row-company { color: var(--muted); font-size: 12.5px; margin-top: 2px; display: flex; gap: 8px; flex-wrap: wrap; }
 .row-company b { font-weight: 500; color: var(--ink); }
 .row-reasons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 5px; }
@@ -226,6 +227,15 @@ button { cursor: pointer; }
 .keyhints { display: flex; gap: 16px; flex-wrap: wrap; padding: 16px 0 0; font: 10px/1.5 var(--mono); color: var(--muted); }
 .keyhints span { display: inline-flex; gap: 4px; align-items: center; }
 .keyhints kbd { font-size: 9px; }
+.source-strip {
+  display: flex; gap: 14px; flex-wrap: wrap; align-items: baseline;
+  border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
+  padding: 9px 0; margin-top: 14px; font: 10.5px/1.4 var(--mono);
+}
+.source-label { color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.source-strip a { color: var(--ink); border-bottom: 1px solid var(--rule); }
+.source-strip a:hover { color: var(--cobalt); border-color: var(--cobalt); }
+.source-strip .linkedin { margin-left: auto; color: var(--cobalt); border-color: var(--cobalt); }
 
 /* ---------- case file ---------- */
 .case {
@@ -266,6 +276,10 @@ button { cursor: pointer; }
 .case-actions .btn.primary { flex: 1 0 100%; }
 .sep { color: var(--rule); padding: 0 2px; }
 .draft-by { font: 10px/1.5 var(--mono); color: var(--muted); margin-top: 6px; }
+.resume-box { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 9px 0; }
+.resume-links { display: flex; gap: 6px; }
+.resume-box .draft-by { margin: 0; }
+.resume-box .hint { flex: 1; }
 .warn-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .warn { font: 10px/1.4 var(--mono); color: var(--stamp); border: 1px solid currentColor; padding: 3px 6px; }
 .followup { border: 1px solid var(--marker); background: color-mix(in srgb, var(--marker) 16%, transparent); padding: 8px 10px; font-size: 12px; margin-bottom: 10px; }

@@ -91,6 +91,8 @@ function selectedJob() {
 
 function visibleJobs() {
   let list = [...S.jobs];
+  if (S.view === 'georgia') list = list.filter((j) => j.region === 'georgia');
+  else list = list.filter((j) => j.region !== 'georgia');
   let queue = false;
   if (S.filter === 'queue') { list = list.filter((j) => j.status === 'new'); queue = true; }
   else if (S.filter === 'new') list = list.filter((j) => j.status === 'new');
@@ -138,7 +140,7 @@ function row(job) {
   <div class="row ${scoreClass(job.score)} ${S.selected === job.id ? 'sel' : ''}" data-job="${esc(job.id)}" role="button" tabindex="0">
     <div class="stamp" title="Fit score">${job.score}</div>
     <div class="row-main">
-      <div class="row-title">${esc(job.title)}</div>
+      <div class="row-title">${job.region === 'georgia' ? '<span class="geo-tag">GE</span>' : ''}${esc(job.title)}</div>
       <div class="row-company"><b>${esc(job.company || 'Undisclosed')}</b><span class="sep">/</span><span>${esc(job.source)}</span><span class="sep">/</span><span>${esc(job.location || 'Remote')}</span>${job.proposal ? '<span class="sep">/</span><span title="Draft ready">draft ready</span>' : ''}</div>
       <div class="row-reasons">${reasons}</div>
     </div>
@@ -154,18 +156,21 @@ function row(job) {
 
 function viewToday() {
   const stats = S.data.stats;
+  const isGeorgia = S.view === 'georgia';
   const list = visibleJobs();
   const quota = S.data.settings.quota || 10;
-  const totalNew = S.jobs.filter((j) => j.status === 'new').length;
+  const regionJobs = S.jobs.filter((j) => j.region === (isGeorgia ? 'georgia' : 'global'));
+  const totalNew = regionJobs.filter((j) => j.status === 'new').length;
+  const title = isGeorgia ? 'Georgia desk' : "Today's desk";
   const sub = S.filter === 'queue'
-    ? (list.length ? `${list.length} in today's queue / ${totalNew} new on the desk` : 'Queue clear.')
-    : `${list.length} shown / ${totalNew} new on the desk`;
+    ? (list.length ? `${list.length} in ${isGeorgia ? 'the local queue' : "today's queue"} / ${totalNew} new` : 'Queue clear.')
+    : `${list.length} shown / ${totalNew} new`;
   return `
   <header class="masthead">
     <div class="masthead-top">
       <div>
         <div class="date">${fmtDate()}</div>
-        <div class="title-row"><h1>Today's desk</h1><span class="sub">${sub}</span></div>
+        <div class="title-row"><h1>${title}</h1><span class="sub">${sub}</span></div>
       </div>
       <div class="masthead-actions">
         <button class="btn primary" data-action="focus" ${list.length ? '' : 'disabled'}>Start applying</button>
@@ -178,9 +183,21 @@ function viewToday() {
     </div>
     ${statsLine(stats)}
   </header>
+  ${isGeorgia ? georgiaStrip() : ''}
   ${toolbar(list.length)}
   <div class="ledger" id="ledger">${list.map(row).join('') || emptyLedger()}</div>
   ${list.length ? `<div class="keyhints"><span><kbd>j</kbd><kbd>k</kbd> move</span><span><kbd>enter</kbd> open</span><span><kbd>f</kbd> focus</span><span><kbd>c</kbd> copy</span><span><kbd>a</kbd> file</span><span><kbd>⌘K</kbd> commands</span></div>` : ''}`;
+}
+
+function georgiaStrip() {
+  return `<div class="source-strip">
+    <span class="source-label">Local sources</span>
+    <a href="https://jobs.ge/en" target="_blank" rel="noopener">jobs.ge ↗</a>
+    <a href="https://hr.ge/en/search-posting" target="_blank" rel="noopener">hr.ge ↗</a>
+    <a href="https://myjobs.ge" target="_blank" rel="noopener">myjobs.ge ↗</a>
+    <a href="https://mycv.ge/en/jobs" target="_blank" rel="noopener">mycv.ge ↗</a>
+    <a class="linkedin" href="https://www.linkedin.com/jobs/search/?keywords=software%20engineer&location=Georgia&f_TPR=r604800&f_E=2%2C3" target="_blank" rel="noopener">LinkedIn Georgia search ↗</a>
+  </div>`;
 }
 
 function toolbar(count) {
@@ -205,6 +222,16 @@ function toolbar(count) {
 }
 
 function emptyLedger() {
+  if (S.view === 'georgia') {
+    return `<div class="empty">
+      <h3>No local matches yet.</h3>
+      <p>Fetch again, or open the local boards directly. LinkedIn is a search link, not scraped — filter it for entry/associate.</p>
+      <button class="btn primary" data-action="fetch">Fetch jobs</button>
+      <a class="btn ghost" href="https://jobs.ge/en" target="_blank" rel="noopener">jobs.ge</a>
+      <a class="btn ghost" href="https://hr.ge/en/search-posting" target="_blank" rel="noopener">hr.ge</a>
+      <a class="btn ghost" href="https://www.linkedin.com/jobs/search/?keywords=software%20engineer&location=Georgia&f_TPR=r604800&f_E=2%2C3" target="_blank" rel="noopener">LinkedIn</a>
+    </div>`;
+  }
   return `<div class="empty">
     <h3>The queue is clear.</h3>
     <p>Fetch a new batch, or paste a job you found on Upwork or LinkedIn. Nothing gets submitted until you say so.</p>
@@ -261,6 +288,7 @@ function viewAdd() {
       <div class="field"><label for="add-salary">Salary (optional)</label><input id="add-salary" name="salary" placeholder="$3,500/mo"></div>
       <div class="field"><label for="add-location">Location</label><input id="add-location" name="location" value="Remote" placeholder="Remote / EU"></div>
       <div class="field"><label for="add-type">Type</label><input id="add-type" name="job_type" placeholder="Part-time / contract"></div>
+      <div class="field"><label for="add-region">Feed</label><select id="add-region" name="region"><option value="global">Global / remote</option><option value="georgia">Georgia</option></select></div>
       <div class="field full"><label for="add-desc">Job description</label><textarea id="add-desc" name="description" placeholder="Paste the full job description here…"></textarea></div>
       <div class="field full" style="flex-direction:row;align-items:center;gap:10px">
         <button class="btn primary" type="submit" id="add-submit">Score & draft</button>
@@ -327,6 +355,8 @@ function viewSettings() {
       <div class="field full"><label for="s-profile">Profile used in proposals</label><textarea id="s-profile" name="profile">${esc(st.profile)}</textarea></div>
       <div class="field"><label for="s-rate">Rate</label><input id="s-rate" name="rate" value="${esc(st.rate)}"></div>
       <div class="field"><label for="s-hours">Hours</label><input id="s-hours" name="hours" value="${esc(st.hours)}"></div>
+      <div class="field"><label for="s-exp">Your experience (years)</label><input id="s-exp" name="experienceYears" type="number" min="0" max="20" value="${st.experienceYears ?? 2}"></div>
+      <div class="field"><label for="s-maxexp">Max required years</label><input id="s-maxexp" name="maxRequiredYears" type="number" min="0" max="20" value="${st.maxRequiredYears ?? 3}"></div>
       <div class="field"><label for="s-tz">Timezone</label><input id="s-tz" name="timezone" value="${esc(st.timezone)}"></div>
       <div class="field"><label for="s-model">OpenCode model</label><input id="s-model" name="opencodeModel" value="${esc(st.opencodeModel)}"></div>
       <div class="field"><label for="s-min">Salary floor (USD/month)</label><input id="s-min" name="minSalary" type="number" min="0" value="${st.minSalary}"></div>
@@ -356,6 +386,10 @@ function renderCase() {
     return;
   }
   el.classList.add('open');
+  if (S.caseId !== job.id) {
+    el.scrollTop = 0;
+    S.caseId = job.id;
+  }
   const b = job.breakdown || {};
   const bars = [...(b.fit || []), ...(b.eligibility || []), ...(b.money || []), ...(b.speed || [])];
   const barRows = bars.map((x) => `<div class="bar-row"><span>${esc(x.label)}</span><div class="bar"><i style="width:${Math.round((x.points / x.max) * 100)}%"></i></div><b>${x.points}</b></div>`).join('');
@@ -399,6 +433,14 @@ function renderCase() {
       <select id="case-status" aria-label="Change status">
         ${['new', 'applied', 'interview', 'offer', 'rejected', 'skipped'].map((s) => `<option value="${s}" ${job.status === s ? 'selected' : ''}>${statusLabel(s)}</option>`).join('')}
       </select>
+    </div>
+    <div class="section-label">Resume</div>
+    <div class="resume-box">
+      ${job.tailored_tex
+        ? `<div class="resume-links"><a class="btn ghost sm" href="/api/jobs/${encodeURIComponent(job.id)}/resume.pdf" target="_blank" rel="noopener">Tailored PDF ↗</a><a class="btn ghost sm" href="/api/jobs/${encodeURIComponent(job.id)}/resume.tex" target="_blank" rel="noopener">.tex</a></div>`
+        : '<span class="hint">No tailored version yet.</span>'}
+      <button class="btn sm" data-case="tailor">${job.tailored_tex ? 'Re-tailor resume' : 'Tailor resume'}</button>
+      <span class="draft-by">${job.tailored_by ? `by ${esc(job.tailored_by)}` : ''}</span>
     </div>
     <div class="section-label">Notes</div>
     <textarea class="notes" id="case-notes" placeholder="Anything worth remembering…">${esc(job.notes || '')}</textarea>
@@ -472,6 +514,7 @@ function renderFocus() {
     <div class="focus-actions">
       <button class="btn primary" data-focus="copy-open">Copy & open</button>
       <button class="btn" data-focus="draft">${job.proposal ? 'Re-draft' : 'Draft'}</button>
+      ${job.tailored_tex ? `<a class="btn ghost" href="/api/jobs/${encodeURIComponent(job.id)}/resume.pdf" target="_blank" rel="noopener">Resume PDF</a>` : ''}
       <button class="btn" data-focus="applied">File it</button>
       <button class="btn ghost" data-focus="skip">Skip</button>
       <button class="btn ghost" data-focus="next">Next →</button>
@@ -611,6 +654,7 @@ function paletteActions() {
   const job = selectedJob();
   const actions = [
     { label: 'Go to Today', hint: '1', run: () => go('today') },
+    { label: 'Go to Georgia desk', hint: '6', run: () => go('georgia') },
     { label: 'Go to Pipeline', hint: '2', run: () => go('pipeline') },
     { label: 'Add a job', hint: '3', run: () => go('add') },
     { label: 'Go to Insights', hint: '4', run: () => go('insights') },
@@ -684,7 +728,7 @@ function openJob(id) {
 function route() {
   const hash = location.hash.replace(/^#\/?/, '') || 'today';
   const [view, id] = hash.split('/');
-  S.view = ['today', 'pipeline', 'add', 'insights', 'settings'].includes(view) ? view : 'today';
+  S.view = ['today', 'georgia', 'pipeline', 'add', 'insights', 'settings'].includes(view) ? view : 'today';
   if (view === 'job' && id) {
     S.selected = decodeURIComponent(id);
     S.view = 'today';
@@ -700,7 +744,7 @@ function render() {
   if (!S.data) return;
   const view = S.view;
   $$('.nav a').forEach((a) => a.classList.toggle('active', a.dataset.nav === view || (view === 'today' && a.dataset.nav === 'today')));
-  const html = view === 'today' ? viewToday()
+  const html = view === 'today' || view === 'georgia' ? viewToday()
     : view === 'pipeline' ? viewPipeline()
     : view === 'add' ? viewAdd()
     : view === 'insights' ? viewInsights()
@@ -754,7 +798,7 @@ async function submitAdd(e) {
     const { job } = await api('/api/manual', { method: 'POST', body: JSON.stringify(body) });
     await load();
     S.selected = job.id;
-    go('today');
+    go(body.region === 'georgia' ? 'georgia' : 'today');
     toast(`Added. Score ${job.score}. Draft ready.`);
   } catch (err) {
     toast(err.message);
@@ -769,6 +813,8 @@ async function saveSettings(e) {
   const form = new FormData(e.target);
   const body = Object.fromEntries(form.entries());
   body.minSalary = Number(body.minSalary) || 1500;
+  body.experienceYears = Number(body.experienceYears) || 2;
+  body.maxRequiredYears = Number(body.maxRequiredYears) || 3;
   body.quota = Number(body.quota) || 10;
   body.sources = {};
   $$('[data-source]').forEach((b) => { body.sources[b.dataset.source] = b.classList.contains('on'); });
@@ -792,12 +838,23 @@ async function resetAll() {
 async function caseAction(action) {
   const job = selectedJob();
   if (!job) return;
-  if (action === 'close') { S.selected = null; render(); return; }
+  if (action === 'close') { S.selected = null; S.caseId = null; render(); return; }
   if (action === 'copy-open') return copyAndOpen(job);
   if (action === 'copy') return copyProposal(job);
   if (action === 'draft') {
     toast('Drafting…', 60000);
     try { await draftOne(job.id); toast('Draft ready.'); } catch {}
+    return;
+  }
+  if (action === 'tailor') {
+    toast('Tailoring resume…', 120000);
+    try {
+      const { job: updated, warning } = await api(`/api/jobs/${encodeURIComponent(job.id)}/tailor`, { method: 'POST' });
+      const idx = S.jobs.findIndex((j) => j.id === job.id);
+      if (idx >= 0) S.jobs[idx] = updated;
+      render();
+      toast(warning || 'Resume tailored and compiled.', warning ? 8000 : 3200);
+    } catch (e) { toast(e.message, 6000); }
     return;
   }
   if (action === 'applied') return setStatus(job.id, 'applied');
@@ -880,6 +937,7 @@ document.addEventListener('keydown', (e) => {
   if (k === '/') { e.preventDefault(); $('#search')?.focus(); }
   if (k === '?' ) { e.preventDefault(); openPalette(); }
   if (k === '1') go('today');
+  if (k === '6') go('georgia');
   if (k === '2') go('pipeline');
   if (k === '3') go('add');
   if (k === '4') go('insights');

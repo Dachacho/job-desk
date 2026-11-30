@@ -6,6 +6,7 @@ import { ROOT, ensureDataDir } from './src/config.mjs';
 import { fetchAll, SOURCE_META } from './src/sources.mjs';
 import { evaluate, rankJobs } from './src/score.mjs';
 import { draftJob } from './src/draft.mjs';
+import { tailorAndCompile } from './src/resume.mjs';
 import { hash, isoNow } from './src/util.mjs';
 import * as store from './src/store.mjs';
 
@@ -19,6 +20,7 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.pdf': 'application/pdf',
+  '.tex': 'text/plain; charset=utf-8',
   '.json': 'application/json',
   '.woff2': 'font/woff2',
 };
@@ -95,6 +97,7 @@ async function api(req, res, url) {
       status: searchParams.get('status') || undefined,
       q: searchParams.get('q') || undefined,
       source: searchParams.get('source') || undefined,
+      region: searchParams.get('region') || undefined,
       sort: searchParams.get('sort') || 'score',
     });
     return sendJson(res, 200, { jobs });
@@ -122,6 +125,49 @@ async function api(req, res, url) {
     return sendJson(res, 200, { job: updated, by: result.by });
   }
 
+  const tailorMatch = pathname.match(/^\/api\/jobs\/([^/]+)\/tailor$/);
+  if (tailorMatch && req.method === 'POST') {
+    const id = decodeURIComponent(tailorMatch[1]);
+    const job = store.getJob(id);
+    if (!job) return sendError(res, 404, 'Job not found');
+    try {
+      const result = await tailorAndCompile(job, settings);
+      const updated = store.saveTailored(id, {
+        tex: result.tex,
+        pdf: result.pdfPath,
+        by: result.by,
+      });
+      return sendJson(res, 200, {
+        job: updated,
+        texUrl: `/api/jobs/${encodeURIComponent(id)}/resume.tex`,
+        pdfUrl: `/api/jobs/${encodeURIComponent(id)}/resume.pdf`,
+        pages: result.pages,
+        warning: result.warning || '',
+      });
+    } catch (err) {
+      return sendError(res, 500, `Resume tailoring failed: ${err.message}`);
+    }
+  }
+
+  const tailoredTexMatch = pathname.match(/^\/api\/jobs\/([^/]+)\/resume\.tex$/);
+  if (tailoredTexMatch && req.method === 'GET') {
+    const job = store.getJob(decodeURIComponent(tailoredTexMatch[1]));
+    if (!job?.tailored_tex) return sendError(res, 404, 'No tailored resume yet');
+    res.writeHead(200, {
+      'content-type': 'text/plain; charset=utf-8',
+      'content-disposition': 'inline; filename="tailored-resume.tex"',
+    });
+    return res.end(job.tailored_tex);
+  }
+
+  const tailoredPdfMatch = pathname.match(/^\/api\/jobs\/([^/]+)\/resume\.pdf$/);
+  if (tailoredPdfMatch && req.method === 'GET') {
+    const job = store.getJob(decodeURIComponent(tailoredPdfMatch[1]));
+    if (!job?.tailored_pdf) return sendError(res, 404, 'No tailored resume yet');
+    if (serveFile(res, job.tailored_pdf)) return;
+    return sendError(res, 404, 'Tailored PDF missing');
+  }
+
   if (pathname === '/api/fetch' && req.method === 'POST') {
     const { jobs, reports } = await fetchAll(settings);
     const ranked = rankJobs(jobs, settings).map(toStored);
@@ -144,6 +190,7 @@ async function api(req, res, url) {
     const job = {
       id: `manual-${hash(`${title}|${text}`)}`,
       source: 'Manual',
+      region: body.region === 'georgia' ? 'georgia' : 'global',
       title,
       company: String(body.company || '').slice(0, 120),
       url: String(body.url || '').slice(0, 500),

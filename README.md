@@ -1,21 +1,27 @@
 # million-dollar-ida
 
-Personal workspace for the job hunt and the job-bot.
+A private workspace for the job hunt. The product is **Job Desk**: a local app that pulls remote engineering jobs, scores them against your profile, drafts proposals with your OpenCode Go subscription, and gives you one queue to work through.
 
 ## Layout
 
-- `job-hunt/` — playbook, links, profiles, proposals, tracker
+- `job-bot/` — Job Desk: server, SQLite store, web app, CLI, tests (see its README)
+- `job-hunt/` — playbook, platform profiles, proposal templates, tracker
 - `resume/main.tex` — LaTeX source; `main.pdf` compiled
-- `job-bot/` — local job discovery + proposal queue (see its README)
 - `archive/` — earlier strategy drafts, kept for reference
 
 ## Quick start
 
 ```bash
 cd job-bot
-npm run fetch
-npm run draft:ai
-npm run today
+npm run dev
 ```
 
-`draft:ai` uses the local `opencode` CLI and your OpenCode Go subscription.
+Then open <http://127.0.0.1:4317>.
+
+```bash
+npm run fetch      # pull + score from 12 sources
+npm run draft:ai   # draft with OpenCode Go
+npm test           # 18 tests
+```
+
+Everything stays local. Job data lives in `job-bot/data/jobdesk.db` and is gitignored.

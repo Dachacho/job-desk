@@ -35,6 +35,7 @@ Requires **Node 22.5+** (for `node:sqlite`). No npm dependencies.
 npm run dev        # http://127.0.0.1:4317
 npm run fetch      # pull + score from 12 sources
 npm run draft:ai   # draft with OpenCode Go (or use the Draft button in the UI)
+npm run daily      # fetch, then draft the first five
 ```
 
 The first run seeds from `data/jobs.json` if it exists, then switches to `data/jobdesk.db`.

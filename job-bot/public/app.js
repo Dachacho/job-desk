@@ -495,7 +495,7 @@ async function advanceFocus(action) {
   S.focusIndex++;
   if (S.focusIndex >= S.focusIds.length) {
     closeFocus();
-    toast('Run complete. The desk is clear.');
+    toast('Run complete.');
     return;
   }
   renderFocus();

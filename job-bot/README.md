@@ -169,7 +169,7 @@ npm test
 - **Never committed:** `.env`, `job-bot/config.json`, `job-bot/data/`, `resume/main.local.tex`, `resume/main.pdf`, and tailored resumes.
 - **No keys in the repo.** The default path uses the local OpenCode CLI. Optional OpenAI/Gemini fallbacks read `OPENAI_API_KEY` / `GEMINI_API_KEY` from `.env` only.
 - **Local by default.** The server binds to `127.0.0.1`, uses a local SQLite file, and has no telemetry.
-- **Private repo.** This workspace contains personal job-search notes under `job-hunt/` and `archive/`; keep the GitHub repository private.
+- **Private by default.** Personal notes under `job-hunt/` and `archive/` are gitignored and stay local. Keep the GitHub repository private unless you intentionally publish a cleaned copy.
 - **Scrub check:** `git grep -n -E '(sk-|ghp_|github_pat_|AKIA|AIza|xox[baprs]-|BEGIN .*PRIVATE KEY)'` should return nothing.
 
 If you change a setting, prefer `.env` or the Settings page. `config.json` is optional and local-only.

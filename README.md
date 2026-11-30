@@ -46,5 +46,5 @@ Everything stays local. Job data lives in `job-bot/data/jobdesk.db` and is gitig
 
 - `.env`, `job-bot/config.json`, `job-bot/data/`, `resume/main.local.tex`, `resume/main.pdf`, and tailored resumes are **gitignored**.
 - No API keys are committed. Optional `OPENAI_API_KEY` / `GEMINI_API_KEY` go in `.env` only; the default path uses the local OpenCode CLI.
-- Use a **private** GitHub repository: `job-hunt/` and `archive/` contain personal job-search notes.
+- Personal notes stay local: `job-hunt/`, `archive/`, `.env`, `job-bot/config.json`, and `resume/main.local.tex` are gitignored.
 - Scan before publishing: `git grep -n -E '(sk-|ghp_|github_pat_|AKIA|AIza|xox[baprs]-|BEGIN .*PRIVATE KEY)'`.

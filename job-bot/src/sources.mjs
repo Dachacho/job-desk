@@ -389,7 +389,7 @@ export function parseHnComment(comment) {
   const parts = text.split('|').map((s) => s.trim()).filter(Boolean);
   const company = (parts[0] || '')
     .replace(/\s+is hiring.*$/i, '')
-    .replace(/\(https?:\/\/[^)]+\)/gi, '')
+    .replace(/\(\s*https?:\/\/[^)]*\)/gi, '')
     .replace(/\(\s*\)/g, '')
     .replace(/https?:\/\/\S+/gi, '')
     .trim()

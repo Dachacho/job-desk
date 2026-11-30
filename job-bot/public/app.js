@@ -412,8 +412,9 @@ function renderCase() {
 function scheduleSave(id, patch) {
   const job = S.jobs.find((j) => j.id === id);
   if (job) Object.assign(job, patch);
-  clearTimeout(S.saving.get(id));
-  S.saving.set(id, setTimeout(async () => {
+  const key = `${id}:${Object.keys(patch).sort().join(',')}`;
+  clearTimeout(S.saving.get(key));
+  S.saving.set(key, setTimeout(async () => {
     try {
       await api(`/api/jobs/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch) });
     } catch (e) { toast(e.message); }

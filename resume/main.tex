@@ -1,0 +1,137 @@
+%-------------------------
+% Resume template for Job Desk
+% Copy this file to resume/main.local.tex and edit your real details.
+% main.local.tex is gitignored; this template stays generic.
+%-------------------------
+
+\documentclass[letterpaper,11pt]{article}
+
+\usepackage[empty]{fullpage}
+\usepackage{titlesec}
+\usepackage[usenames,dvipsnames]{color}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+\usepackage[english]{babel}
+\usepackage{tabularx}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\addtolength{\oddsidemargin}{-0.5in}
+\addtolength{\evensidemargin}{-0.5in}
+\addtolength{\textwidth}{1in}
+\addtolength{\topmargin}{-.5in}
+\addtolength{\textheight}{1.0in}
+
+\raggedbottom
+\raggedright
+\setlength{\tabcolsep}{0in}
+
+\titleformat{\section}{
+  \vspace{-4pt}\scshape\raggedright\large
+}{}{0em}{}[\color{black}\titlerule \vspace{-5pt}]
+
+% ---------- Commands ----------
+\newcommand{\resumeItem}[1]{
+  \item\small{{#1 \vspace{-2pt}}}
+}
+
+\newcommand{\resumeSubheading}[4]{
+  \vspace{-2pt}\item
+    \begin{tabular*}{0.97\textwidth}[t]{l@{\extracolsep{\fill}}r}
+      \textbf{#1} & #2 \\
+      \textit{\small#3} & \textit{\small #4} \\
+    \end{tabular*}\vspace{-7pt}
+}
+
+\newcommand{\resumeProjectHeading}[2]{
+    \item
+    \begin{tabular*}{0.97\textwidth}{l@{\extracolsep{\fill}}r}
+      \small#1 & #2 \\
+    \end{tabular*}\vspace{-7pt}
+}
+
+\newcommand{\resumeSubHeadingListStart}{\begin{itemize}[leftmargin=0.15in, label={}]}
+\newcommand{\resumeSubHeadingListEnd}{\end{itemize}}
+\newcommand{\resumeItemListStart}{\begin{itemize}}
+\newcommand{\resumeItemListEnd}{\end{itemize}\vspace{-5pt}}
+
+% ---------- Resume Starts ----------
+
+\begin{document}
+
+% ---------- Heading ----------
+\begin{center}
+    \textbf{\Huge Your Name} \\ \vspace{1pt}
+    \small +000 000000000 $|$
+    \href{mailto:you@example.com}{\underline{you@example.com}} $|$
+    \href{https://www.linkedin.com/in/your-handle/}{\underline{linkedin.com/in/your-handle}} $|$
+    \href{https://github.com/your-handle}{\underline{github.com/your-handle}}
+\end{center}
+
+% ---------- Experience ----------
+\section{Experience}
+\resumeSubHeadingListStart
+
+\resumeSubheading
+{Backend Developer}{Month Year -- Present}
+{Example Company}{Remote}
+\resumeItemListStart
+\resumeItem{Built and maintained REST APIs with TypeScript, Node.js, PostgreSQL, and Redis.}
+\resumeItem{Designed a background job queue with retries, durable persistence, and observable failures.}
+\resumeItem{Added automated tests and CI checks for the highest-risk integration paths.}
+\resumeItemListEnd
+
+\resumeSubheading
+{Software Engineer}{Month Year -- Month Year}
+{Previous Company}{Remote}
+\resumeItemListStart
+\resumeItem{Migrated a legacy PHP/Laravel service to a smaller, testable backend architecture.}
+\resumeItem{Integrated third-party provider APIs and normalized their responses behind one internal API.}
+\resumeItem{Implemented configuration-driven, white-label behavior for multiple deployments.}
+\resumeItemListEnd
+\resumeSubHeadingListEnd
+
+% ---------- Projects ----------
+\section{Projects}
+\resumeSubHeadingListStart
+
+\resumeProjectHeading
+{\textbf{Distributed Job Queue} $|$ \emph{TypeScript, Node.js, Redis, PostgreSQL} $|$ \href{https://github.com/your-handle/job-queue}{\underline{GitHub}}}{}
+\resumeItemListStart
+\resumeItem{Built a worker pool with retries, failure recovery, and PostgreSQL-backed durable job state.}
+\resumeItem{Benchmarked throughput and documented the tradeoffs behind the queue design.}
+\resumeItemListEnd
+
+\resumeProjectHeading
+{\textbf{AI SaaS} $|$ \emph{TypeScript, PostgreSQL, Redis, LLM APIs} $|$ \href{https://github.com/your-handle/ai-saas}{\underline{GitHub}}}{}
+\resumeItemListStart
+\resumeItem{Shipped auth, billing, usage limits, and a tested API integration end to end.}
+\resumeItem{Reduced model latency with request batching, caching, and streaming responses.}
+\resumeItemListEnd
+
+\resumeSubHeadingListEnd
+
+% ---------- Education ----------
+\section{Education}
+\resumeSubHeadingListStart
+  \resumeSubheading
+      {Your University}{Your City}
+      {BSc / MSc in Your Field}{Start Year -- End Year}
+\resumeSubHeadingListEnd
+
+% ---------- Skills ----------
+\section{Technical Skills}
+\begin{itemize}[leftmargin=0.15in, label={}]
+  \small{\item{
+    \textbf{Languages}{: TypeScript, JavaScript, PHP, Python, SQL} \\
+    \textbf{Backend}{: Node.js, Laravel, REST APIs, WebSockets, queues, Docker} \\
+    \textbf{Databases \& Tools}{: PostgreSQL, Redis, MongoDB, Git, Linux, CI/CD} \\
+    \textbf{Frontend}{: React, HTML, CSS}
+  }}
+\end{itemize}
+
+\end{document}

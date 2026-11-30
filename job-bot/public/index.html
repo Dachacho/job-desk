@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Desk</title>
+<meta name="description" content="A private ledger for the job hunt.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<div id="app" class="app">
+  <aside class="rail">
+    <a class="wordmark" href="#/today" aria-label="Job Desk home">
+      <span>JOB</span><span>DESK</span>
+      <i class="wordmark-dot" aria-hidden="true"></i>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="#/today" data-nav="today">Today <kbd>1</kbd></a>
+      <a href="#/pipeline" data-nav="pipeline">Pipeline <kbd>2</kbd></a>
+      <a href="#/add" data-nav="add">Add a job <kbd>3</kbd></a>
+      <a href="#/insights" data-nav="insights">Insights <kbd>4</kbd></a>
+      <a href="#/settings" data-nav="settings">Settings <kbd>5</kbd></a>
+    </nav>
+    <div class="rail-foot">
+      <a class="rail-link" href="/api/resume" target="_blank" rel="noopener">Resume ↗</a>
+      <button class="rail-link" id="theme-toggle" type="button">Night desk</button>
+      <button class="rail-link" id="palette-open" type="button">Command <kbd>⌘K</kbd></button>
+      <div class="model" id="model-badge">OpenCode Go</div>
+    </div>
+  </aside>
+
+  <main class="desk">
+    <div id="view" class="view" aria-live="polite">
+      <div class="empty"><h3>Opening the desk…</h3><p>Loading your jobs.</p></div>
+    </div>
+  </main>
+
+  <aside id="case" class="case" aria-label="Selected job"></aside>
+</div>
+
+<section id="focus" class="focus" aria-hidden="true"></section>
+<section id="palette" class="palette" aria-hidden="true">
+  <div class="palette-box" role="dialog" aria-modal="true" aria-label="Command palette">
+    <input id="palette-input" type="text" placeholder="Type a command or search jobs…" autocomplete="off" spellcheck="false">
+    <div id="palette-list" class="palette-list"></div>
+    <div class="palette-foot"><span>↑↓ move</span><span>↵ run</span><span>esc close</span></div>
+  </div>
+</section>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="/app.js" type="module"></script>
+</body>
+</html>

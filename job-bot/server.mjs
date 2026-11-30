@@ -76,7 +76,7 @@ function bootstrap() {
   return {
     settings,
     stats: store.stats(),
-    jobs: store.listJobs({ limit: 500 }),
+    jobs: store.listJobs({ limit: 2500 }),
     analytics: store.analytics(),
     followUps: store.dueFollowUps(),
     sources: SOURCE_META,

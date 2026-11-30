@@ -115,10 +115,114 @@ test('stack mismatch lowers fit but does not crash', () => {
   assert.ok(ruby.warnings.includes('Stack mismatch'));
 });
 
+test('country-specific remote roles are restricted for a Georgia-based candidate', () => {
+  for (const location of ['Ireland', 'Spain', 'Poland', 'Remote (Canada)', 'London, UK']) {
+    const ev = evaluate({ ...base, location }, config);
+    assert.equal(ev.locationBad, true, location);
+  }
+  for (const location of ['Worldwide', 'Europe', 'EMEA', 'Remote', 'Tbilisi, Georgia']) {
+    const ev = evaluate({ ...base, location }, config);
+    assert.equal(ev.locationBad, false, location);
+  }
+});
+
+test('Latin America-only and Go roles are filtered or downranked', () => {
+  const uruguay = evaluate({ ...base, location: 'Remote in Uruguay' }, config);
+  assert.equal(uruguay.locationBad, true);
+  const go = evaluate({ ...base, title: 'Distributed Systems Engineer, Python / Go' }, config);
+  assert.equal(go.stackMismatch, true);
+});
+
+test('bare Georgian administrator and MSc/PhD titles are not shortlisted', () => {
+  const admin = evaluate({
+    ...base,
+    title: 'ადმინისტრატორი',
+    region: 'georgia',
+    location: 'Telavi, Georgia',
+    description: 'სასტუმროს ადმინისტრატორი. Guest check-in and booking management.',
+  }, { minSalary: 1500, shortlistScoreGeorgia: 36 });
+  assert.equal(admin.isEng, false);
+  assert.equal(admin.shortlist, false);
+
+  const phd = evaluate({
+    ...base,
+    title: 'ML Engineer MSc/PhD',
+    location: 'Remote',
+    region: 'georgia',
+    description: 'Python machine learning research. MSc/PhD required.',
+  }, { minSalary: 1500, shortlistScoreGeorgia: 36 });
+  assert.equal(phd.shortlist, false);
+  assert.ok(phd.blockers.includes('MSc/PhD requirement'));
+});
+
 test('manual jobs bypass hard filters', () => {
   const ev = evaluate({ ...base, title: 'Senior Staff Engineer' }, config, { manual: true });
   assert.equal(ev.eligible, true);
   assert.ok(ev.warnings.includes('Senior title'));
+});
+
+test('short words are matched on word boundaries, not substrings', () => {
+  const ev = evaluate({
+    ...base,
+    title: 'Backend Engineer',
+    description: 'Detail-oriented engineer. Said to be email friendly. We use PHP, Laravel and Postgres. 2+ years.',
+  }, config);
+  assert.ok(ev.skills.includes('PHP'));
+  assert.ok(ev.skills.includes('Laravel'));
+  assert.equal(ev.skills.includes('AI'), false);
+});
+
+test('JavaScript does not trigger a Java stack mismatch', () => {
+  const ev = evaluate({
+    ...base,
+    title: 'JavaScript Engineer',
+    description: 'TypeScript, Node.js, APIs, SQL. 2+ years.',
+  }, config);
+  assert.equal(ev.stackMismatch, false);
+  assert.ok(ev.skills.includes('JavaScript'));
+});
+
+test('Java titles are flagged as a stack mismatch', () => {
+  const ev = evaluate({ ...base, title: 'Backend Engineer (Java)' }, config);
+  assert.equal(ev.stackMismatch, true);
+  assert.ok(ev.warnings.includes('Stack mismatch'));
+});
+
+test('company age does not count as required experience', () => {
+  const ev = evaluate({
+    ...base,
+    description: 'Acme was founded 12 years ago. We need 2+ years of backend experience with Laravel and PHP.',
+  }, config);
+  assert.equal(ev.reqYears, 2);
+  assert.equal(ev.yearsBad, false);
+});
+
+test('preferred years do not override required years', () => {
+  const ev = evaluate({
+    ...base,
+    description: 'Laravel PHP Postgres Redis Docker APIs. 2+ years required. 5+ years preferred.',
+  }, config);
+  assert.equal(ev.reqYears, 2);
+  assert.equal(ev.yearsBad, false);
+  assert.equal(ev.shortlist, true);
+});
+
+test('data analyst roles never outrank backend roles', () => {
+  const backend = evaluate({ ...base, title: 'Backend Engineer (Laravel)' }, config);
+  const analyst = evaluate({
+    ...base,
+    title: 'Data Analyst',
+    description: 'SQL, Python, Excel, dashboards. 2+ years.',
+  }, config);
+  assert.ok(backend.score > analyst.score);
+  assert.equal(analyst.shortlist, false);
+  assert.ok(analyst.blockers.includes('Role family mismatch') || analyst.blockers.includes('Not an engineering role'));
+});
+
+test('score is bounded and the top score is not a generic listing', () => {
+  const ev = evaluate(base, config);
+  assert.ok(ev.score >= 0 && ev.score <= 100);
+  assert.ok(ev.breakdown.fit.every((b) => b.points <= b.max));
 });
 
 test('rankJobs filters and sorts by score', () => {

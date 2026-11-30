@@ -168,9 +168,9 @@ function viewToday() {
   const shortlistNew = regionJobs.filter((j) => j.status === 'new' && j.shortlist).length;
   const title = isGeorgia ? 'Georgia desk' : "Today's desk";
   const sub = S.filter === 'queue'
-    ? (list.length ? `${list.length} shortlisted / ${totalNew} fetched` : 'Shortlist clear.')
+    ? (list.length ? `${list.length} shown of ${shortlistNew} qualifying / ${totalNew} fetched` : 'Shortlist clear.')
     : S.filter === 'fetched'
-      ? `${list.length} fetched / ${shortlistNew} shortlisted`
+      ? `${list.length} fetched / ${shortlistNew} shortlist matches`
       : S.filter === 'interns'
         ? `${list.length} internships / ${stats.internships} tagged`
         : `${list.length} shown / ${curatedNew} curated`;
@@ -360,7 +360,7 @@ function viewSources() {
       <div><b>${last?.raw ?? 0}</b><span>raw fetched</span></div>
       <div><b>${last?.scored ?? 0}</b><span>stored / scored</span></div>
       <div><b>${last?.curated ?? 0}</b><span>curated</span></div>
-      <div><b>${last?.shortlist ?? 0}</b><span>shortlisted</span></div>
+      <div><b>${last?.shortlist ?? 0}</b><span>shortlist matches</span></div>
       <div><b>${last?.internships ?? 0}</b><span>internships</span></div>
       <div><b>${when}</b><span>last fetch</span></div>
     </div>
@@ -382,7 +382,8 @@ function viewSources() {
     <h3>What can still be missed</h3>
     <ul>
       <li>LinkedIn is a saved-search link, not scraped.</li>
-      <li>jobs.ge only exposes its first page without a session; HR.ge is paginated 1–10.</li>
+      <li>jobs.ge only exposes its first page without a session; HR.ge is read through its public search API.</li>
+      <li>Arbeitnow rate-limits bursts, so it may return a partial page set on some fetches.</li>
       <li>Boards update at different times; a job posted after your fetch is not here until the next fetch.</li>
       <li>Non-engineering listings (sales, nursing, etc.) are dropped before storage.</li>
       <li>Anything you find manually can be added with <a href="#/add">Add a job</a>.</li>
@@ -457,6 +458,10 @@ function renderCase() {
   const bars = [...(b.fit || []), ...(b.eligibility || []), ...(b.money || []), ...(b.speed || [])];
   const barRows = bars.map((x) => `<div class="bar-row"><span>${esc(x.label)}</span><div class="bar"><i style="width:${Math.round((x.points / x.max) * 100)}%"></i></div><b>${x.points}</b></div>`).join('');
   const warnings = (job.warnings || []).filter((w) => w !== 'No salary listed').map((w) => `<span class="warn">${esc(w)}</span>`).join('');
+  const blockers = (job.blockers || []).filter((b) => !/^Score \d+ below/.test(b));
+  const blockerHtml = !job.shortlist && blockers.length
+    ? `<div class="section-label">Why not shortlisted</div><div class="blocker-list">${blockers.map((b) => `<span>${esc(b)}</span>`).join('')}</div>`
+    : '';
   const due = job.follow_up_at && new Date(job.follow_up_at) <= new Date();
 
   el.innerHTML = `
@@ -479,6 +484,7 @@ function renderCase() {
     </div>
     <div class="bars">${barRows}</div>
     <div class="warn-list">${warnings}</div>
+    ${blockerHtml}
     <div class="section-label">The role</div>
     <div class="case-desc">${esc(job.description || 'No description.')}</div>
     <div class="case-actions">

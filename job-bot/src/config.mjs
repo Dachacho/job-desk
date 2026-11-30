@@ -19,7 +19,7 @@ const DEFAULTS = {
   gelToUsd: 0.37,
   quota: 10,
   shortlistSize: 5,
-  shortlistScore: 62,
+  shortlistScore: 68,
   shortlistScoreGeorgia: 36,
   maxResults: 40,
   opencodeModel: 'opencode-go/deepseek-v4.1-flash',
@@ -39,7 +39,7 @@ const DEFAULTS = {
     workingnomads: true,
     euremote: true,
     nodesk: true,
-    jobspresso: true,
+    pyjobs: true,
   },
 };
 

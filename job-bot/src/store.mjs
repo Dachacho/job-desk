@@ -30,6 +30,8 @@ CREATE TABLE IF NOT EXISTS jobs (
   breakdown TEXT DEFAULT '{}',
   reasons TEXT DEFAULT '[]',
   warnings TEXT DEFAULT '[]',
+  blockers TEXT DEFAULT '[]',
+  role_family TEXT DEFAULT '',
   skills TEXT DEFAULT '[]',
   is_part INTEGER DEFAULT 0,
   is_contract INTEGER DEFAULT 0,
@@ -89,6 +91,8 @@ function rowToJob(row) {
     breakdown: parse(row.breakdown, {}),
     reasons: parse(row.reasons, []),
     warnings: parse(row.warnings, []),
+    blockers: parse(row.blockers, []),
+    roleFamily: row.role_family || '',
     skills: parse(row.skills, []),
     is_part: !!row.is_part,
     is_contract: !!row.is_contract,
@@ -107,7 +111,7 @@ export function init() {
   db.exec(SCHEMA);
 
   const cols = new Set(db.prepare('PRAGMA table_info(jobs)').all().map((c) => c.name));
-  for (const [col, def] of [['is_part', 'INTEGER DEFAULT 0'], ['is_contract', 'INTEGER DEFAULT 0'], ['hidden', 'INTEGER DEFAULT 0'], ['curated', 'INTEGER DEFAULT 0'], ['shortlist', 'INTEGER DEFAULT 0'], ['intern', 'INTEGER DEFAULT 0'], ['language', "TEXT DEFAULT 'en'"], ['region', "TEXT DEFAULT 'global'"], ['tailored_tex', 'TEXT'], ['tailored_pdf', 'TEXT'], ['tailored_by', 'TEXT'], ['tailored_at', 'TEXT']]) {
+  for (const [col, def] of [['is_part', 'INTEGER DEFAULT 0'], ['is_contract', 'INTEGER DEFAULT 0'], ['hidden', 'INTEGER DEFAULT 0'], ['curated', 'INTEGER DEFAULT 0'], ['shortlist', 'INTEGER DEFAULT 0'], ['intern', 'INTEGER DEFAULT 0'], ['language', "TEXT DEFAULT 'en'"], ['region', "TEXT DEFAULT 'global'"], ['blockers', "TEXT DEFAULT '[]'"], ['role_family', "TEXT DEFAULT ''"], ['tailored_tex', 'TEXT'], ['tailored_pdf', 'TEXT'], ['tailored_by', 'TEXT'], ['tailored_at', 'TEXT']]) {
     if (!cols.has(col)) db.exec(`ALTER TABLE jobs ADD COLUMN ${col} ${def}`);
   }
 
@@ -144,10 +148,10 @@ export function upsertJobs(jobs) {
   const stmt = db.prepare(`
     INSERT INTO jobs (
       id, source, region, title, company, url, location, salary, job_type, tags, description, date,
-      score, fit, eligibility, money, speed, breakdown, reasons, warnings, skills,
+      score, fit, eligibility, money, speed, breakdown, reasons, warnings, blockers, role_family, skills,
       is_part, is_contract, curated, shortlist, intern, language,
       status, notes, created_at, updated_at, applied_at, follow_up_at, follow_up_count
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, NULL, NULL, 0)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, NULL, NULL, 0)
     ON CONFLICT(id) DO UPDATE SET
       source = excluded.source,
       region = excluded.region,
@@ -168,6 +172,8 @@ export function upsertJobs(jobs) {
       breakdown = excluded.breakdown,
       reasons = excluded.reasons,
       warnings = excluded.warnings,
+      blockers = excluded.blockers,
+      role_family = excluded.role_family,
       skills = excluded.skills,
       is_part = excluded.is_part,
       is_contract = excluded.is_contract,
@@ -204,6 +210,8 @@ export function upsertJobs(jobs) {
       JSON.stringify(j.breakdown || {}),
       JSON.stringify(j.reasons || []),
       JSON.stringify(j.warnings || []),
+      JSON.stringify(j.blockers || []),
+      j.roleFamily || '',
       JSON.stringify(j.skills || []),
       j.is_part ? 1 : 0,
       j.is_contract ? 1 : 0,
@@ -219,7 +227,7 @@ export function upsertJobs(jobs) {
   return { added, total: jobs.length };
 }
 
-export function listJobs({ status, q, source, region, sort = 'score', limit = 500, includeHidden = false } = {}) {
+export function listJobs({ status, q, source, region, sort = 'score', limit = 2000, includeHidden = false } = {}) {
   const where = includeHidden ? [] : ['hidden = 0'];
   const args = [];
   if (status && status !== 'all') {
@@ -326,7 +334,7 @@ export function reconcile(settings = cachedSettings) {
   const rows = db.prepare("SELECT * FROM jobs WHERE status = 'new'").all();
   const upd = db.prepare(`
     UPDATE jobs SET score = ?, fit = ?, eligibility = ?, money = ?, speed = ?,
-      breakdown = ?, reasons = ?, warnings = ?, skills = ?, is_part = ?, is_contract = ?,
+      breakdown = ?, reasons = ?, warnings = ?, blockers = ?, role_family = ?, skills = ?, is_part = ?, is_contract = ?,
       curated = ?, shortlist = ?, intern = ?, hidden = 0, updated_at = ? WHERE id = ?
   `);
   for (const row of rows) {
@@ -335,7 +343,8 @@ export function reconcile(settings = cachedSettings) {
     upd.run(
       Math.round(ev.score), Math.round(ev.fit), Math.round(ev.eligibility), Math.round(ev.money), Math.round(ev.speed),
       JSON.stringify(ev.breakdown || {}), JSON.stringify(ev.reasons || []), JSON.stringify(ev.warnings || []),
-      JSON.stringify(ev.skills || []), ev.partTime ? 1 : 0, ev.contract ? 1 : 0,
+      JSON.stringify(ev.blockers || []), ev.roleFamily || '', JSON.stringify(ev.skills || []),
+      ev.partTime ? 1 : 0, ev.contract ? 1 : 0,
       ev.curated ? 1 : 0, ev.shortlist ? 1 : 0, ev.intern ? 1 : 0, isoNow(), job.id,
     );
   }

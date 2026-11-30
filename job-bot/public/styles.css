@@ -307,6 +307,8 @@ button { cursor: pointer; }
 .resume-box .hint { flex: 1; }
 .warn-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .warn { font: 10px/1.4 var(--mono); color: var(--stamp); border: 1px solid currentColor; padding: 3px 6px; }
+.blocker-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
+.blocker-list span { font: 10px/1.4 var(--mono); color: var(--muted); border: 1px dashed var(--rule); padding: 3px 6px; }
 .followup { border: 1px solid var(--marker); background: color-mix(in srgb, var(--marker) 16%, transparent); padding: 8px 10px; font-size: 12px; margin-bottom: 10px; }
 
 /* ---------- focus ---------- */
